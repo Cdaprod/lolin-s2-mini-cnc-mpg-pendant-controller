@@ -28,6 +28,10 @@ Physical GPIO assignments remain intentionally unset until the documented
 electrical measurements and interface design are complete. Firmware can be
 developed and simulated without connecting unknown-voltage pendant signals.
 
+## Related CNC controller enclosure
+
+The separate Doesbot CNC controller enclosure CAD and assembly are maintained at [Cdaprod/doesbot-cnc-enclosure](https://github.com/Cdaprod/doesbot-cnc-enclosure). This pendant firmware/hardware remains a distinct project.
+
 ## Hardware engineering and preview
 
 ![CNC MPG pendant assembly preview](docs/hardware/pendant-assembly.png)
