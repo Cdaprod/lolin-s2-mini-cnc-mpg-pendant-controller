@@ -124,8 +124,9 @@ class RoundRendererTests(unittest.TestCase):
         state.alarm = "2"
         ui.refresh_context()
         renderer.render(state)
-        self.assertFalse(renderer.overlay.group.hidden)
-        self.assertEqual(renderer.overlay.title.value, "ALARM")
+        self.assertTrue(renderer.overlay.group.hidden)
+        self.assertEqual(renderer.menu_title.value, "ALARM")
+        self.assertEqual(renderer.menu_footer.value, "MOTION INHIBITED")
         state.alarm = None
         ui.refresh_context()
         renderer.render(state)
