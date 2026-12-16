@@ -208,9 +208,11 @@ class PendantApplication:
         self.safety.observe_estop(active)
         if active:
             self.input_manager.clear_wheel_pending()
+            self.controller.discard_queued("jog")
+            # File streaming is inhibited even if transport is already down.
+            self.streamer.inhibit()
         if active and (self.transport.connected or isinstance(self.controller, C3WirelessController)):
             self.controller.cancel_jog()
-            self.streamer.inhibit()
 
     def recover_estop(self):
         """Explicit recovery after the independently wired contact is safe."""
@@ -243,6 +245,7 @@ class PendantApplication:
                 return True
             return self.actions.dispatch(command.value)
         if name == "JOB_START":
+            self.safety.require_command(motion=True)
             if isinstance(self.controller, (BridgeController, C3StatusController, C3WirelessController)):
                 raise SafetyError("bridge file streaming is not implemented")
             job = self.storage.select_job(command.value)
@@ -255,6 +258,7 @@ class PendantApplication:
             self.streamer.pause()
             return True
         if name == "JOB_RESUME":
+            self.safety.require_command(motion=True)
             if isinstance(self.controller, C3StatusController):
                 raise SafetyError("C3 bench mode cannot control jobs")
             self.streamer.resume()
