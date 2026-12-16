@@ -35,8 +35,10 @@ class CircuitPythonInputAdapter:
         return not value if active_low else value
 
     def read(self):
-        if self.selector_refresh is not None:
-            self.selector_refresh()
+        if self.selector_refresh is not None and not self.selector_refresh():
+            # An I2C failure invalidates ALL cached contacts, including E-stop.
+            # The manager will latch a safe stop instead of replaying old GPIO.
+            return InputSnapshot(valid=False)
         axes = tuple(name for name, pin in self.axis_inputs.items()
                      if self._active(pin, self.selector_active_low))
         multipliers = tuple(name for name, pin in self.multiplier_inputs.items()
@@ -60,8 +62,10 @@ class CircuitPythonInputAdapter:
         else:
             a = self._active(self.inputs["A"], self.mpg_active_low)
             b = self._active(self.inputs["B"], self.mpg_active_low)
+        raw_gpio = (self.resources[0].value if self.selector_refresh is not None
+                    and self.resources else None)
         return InputSnapshot(a, b, axes, multipliers, buttons, estop,
-                             deadman, delta)
+                             deadman, delta, raw_gpio=raw_gpio)
 
 
 def _input_pin(board, digitalio, name, pull_up=True):
