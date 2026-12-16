@@ -42,8 +42,7 @@ class ActionDispatcher:
             self.controller.realtime("hold")
             return True
         if action == "START_RESUME":
-            if self.safety.inhibit_reason():
-                raise SafetyError(self.safety.inhibit_reason())
+            self.safety.require_command(motion=True)
             if self.state.machine_state not in ("idle", "hold"):
                 raise SafetyError("start disallowed in " + self.state.machine_state)
             self.controller.realtime("start")
