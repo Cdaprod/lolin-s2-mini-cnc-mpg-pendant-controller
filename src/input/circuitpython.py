@@ -37,7 +37,9 @@ class CircuitPythonInputAdapter:
     def read(self):
         if self.selector_refresh is not None and not self.selector_refresh():
             # An I2C failure invalidates ALL cached contacts, including E-stop.
-            # The manager will latch a safe stop instead of replaying old GPIO.
+            # Also discard rotaryio counts while the controls are unavailable.
+            if self.encoder is not None:
+                self.encoder_position = self.encoder.position
             return InputSnapshot(valid=False)
         axes = tuple(name for name, pin in self.axis_inputs.items()
                      if self._active(pin, self.selector_active_low))
@@ -89,8 +91,12 @@ def resolve_native_pin(board, name):
         return getattr(board, value)
     # XIAO underside JTAG pads may not be exported by board.py.
     if value.upper().startswith("GPIO") and value[4:].isdigit():
-        import microcontroller
-        pin = getattr(microcontroller.pin, value.upper(), None)
+        try:
+            import microcontroller
+        except ImportError:
+            microcontroller = None
+        pin = (getattr(microcontroller.pin, value.upper(), None)
+               if microcontroller is not None else None)
         if pin is not None:
             return pin
     raise ValueError("native board pin is unavailable: " + value)
