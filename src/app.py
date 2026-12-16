@@ -206,6 +206,8 @@ class PendantApplication:
     def observe_estop(self, active):
         """Observe supplementary E-stop contact and immediately inhibit I/O."""
         self.safety.observe_estop(active)
+        if active:
+            self.input_manager.clear_wheel_pending()
         if active and (self.transport.connected or isinstance(self.controller, C3WirelessController)):
             self.controller.cancel_jog()
             self.streamer.inhibit()
@@ -224,6 +226,8 @@ class PendantApplication:
             self.ui.set_dynamic_items("macros", self.macros.list())
         previous_screen = self.ui.current_screen
         command = self.ui.handle(event)
+        if self.ui.current_screen != previous_screen:
+            self.input_manager.clear_wheel_pending()
         if (previous_screen == "NETWORK" and
                 self.ui.current_screen == "NETWORK_INFO"):
             self.ui.network_info = self.network_service.info()
@@ -326,10 +330,13 @@ class PendantApplication:
             self.state.jog_active = False
             self.ui.apply_selector_context()
         if sample.multiplier_changed:
-            # Resolution changes also revoke the previous handwheel command.
-            # Never interpret wheel deltas across a multiplier transition.
-            if isinstance(self.controller, C3WirelessController):
+            # A changed or invalid step selection revokes every pending jog.
+            queued_jog = any(item[1] == "jog" for item in self.controller.queue)
+            self.controller.discard_queued("jog")
+            if ((self.transport.connected or isinstance(self.controller, C3WirelessController))
+                    and (self.state.jog_active or queued_jog)):
                 self.controller.cancel_jog()
+            self.state.jog_active = False
             self._record_selector_transition(
                 "resolution", sample.multiplier_direction, started)
         for kind in ("axis", "resolution"):
@@ -338,6 +345,9 @@ class PendantApplication:
                 setattr(self.state, kind + "_transition_direction", 0)
         if sample.estop_changed:
             self.observe_estop(sample.estop)
+        if not self.state.deadman_enabled and not self.state.estop_latched:
+            # A fresh release after recovery/reconnect is the rearm boundary.
+            self.state.jog_rearm_required = False
         if sample.deadman_changed and not self.state.deadman_enabled:
             queued_jog = any(item[1] == "jog" for item in self.controller.queue)
             if (self.transport.connected or isinstance(self.controller, C3WirelessController)) and (self.state.jog_active or queued_jog):
@@ -364,7 +374,12 @@ class PendantApplication:
                     self.ui.toast = "{} networks".format(
                         len(self.network_service.scan_results)
                     )
+        previous_connection = self.state.connection_state
         self.controller.poll(started)
+        if (previous_connection != "connected" and
+                self.state.connection_state == "connected"):
+            self.input_manager.clear_wheel_pending()
+            self.state.jog_rearm_required = bool(self.state.deadman_enabled)
         if not isinstance(self.controller, (C3StatusController, C3WirelessController)):
             self.streamer.poll(started)
         events = self.watchdog.poll(started)
