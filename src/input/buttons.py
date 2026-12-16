@@ -44,6 +44,14 @@ class DebouncedButton:
         self.pressed_at = None
         self.long_sent = False
 
+    def reset(self):
+        """Discard a press across a lost input snapshot without synthesizing a click."""
+        self.raw = False
+        self.stable = False
+        self.changed_at = 0.0
+        self.pressed_at = None
+        self.long_sent = False
+
     def update(self, active, now):
         """Return `press`, `short`, `release`, or one-shot `long` events."""
         active = bool(active)

@@ -21,7 +21,7 @@ class HardwareProfileTests(unittest.TestCase):
         }, clear=True):
             config = load_config()
         self.assertEqual((config["mpg_a_pin"], config["mpg_b_pin"]),
-                         ("GPIO42", "GPIO41"))
+                         ("GPIO39", "GPIO40"))
         self.assertEqual(config["mcp23017_address"], 0x20)
         self.assertEqual(config["sd_cs_pin"], "D2")
         self.assertFalse(config["inputs_enabled"])
@@ -79,10 +79,12 @@ class HardwareProfileTests(unittest.TestCase):
             "display_enabled": True,
         })
         self.assertNotIn("uart_tx_pin", config)
-        self.assertEqual(config["mpg_a_pin"], "GPIO42")
-        self.assertEqual(config["mpg_b_pin"], "GPIO41")
+        self.assertEqual(config["mpg_a_pin"], "GPIO39")
+        self.assertEqual(config["mpg_b_pin"], "GPIO40")
         self.assertEqual(config["axis_pins"]["X"], "GPA0")
         self.assertEqual(config["multiplier_pins"]["X100"], "GPB0")
+        self.assertEqual(config["multiplier_pins"]["X10"], "GPB3")
+        self.assertFalse(config["button_pins"]["BACK"])
         self.assertEqual(config["estop_observe_pin"], "GPB1")
         self.assertEqual(config["button_pins"]["SELECT"], "GPB2")
         self.assertEqual(config["display_driver"], "gc9a01")

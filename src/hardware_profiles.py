@@ -36,9 +36,10 @@ BOARD_PROFILES = {
         "mpg_a_pin": "GPIO39", "mpg_b_pin": "GPIO40",
         "axis_pins": {"X": "GPA0", "Y": "GPA1", "Z": "GPA2",
                       "4": "GPA3", "5": "GPA4", "6": "GPA5"},
-        "multiplier_pins": {"X1": "GPA6", "X10": "GPA7",
+        "multiplier_pins": {"X1": "GPA6", "X10": "GPB3",
                             "X100": "GPB0"},
-        "button_pins": {"SELECT": "GPB2", "BACK": "GPB3",
+        # GPB3 belongs to the revised x10 detent, not a BACK button.
+        "button_pins": {"SELECT": "GPB2", "BACK": "",
                         "FN": "GPB4", "CANCEL": "GPB5"},
         "estop_observe_pin": "GPB1", "deadman_pin": "GPB6",
         "selector_backend": "mcp23017", "mcp23017_address": 0x20,

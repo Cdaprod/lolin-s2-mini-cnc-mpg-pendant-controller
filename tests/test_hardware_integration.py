@@ -123,6 +123,9 @@ class PhysicalInputTests(unittest.TestCase):
         state = PendantState()
         adapter = SyntheticInputAdapter()
         manager = InputManager(state, adapter, counts_per_detent=4)
+        # Initial selector/step stabilization discards concurrent wheel noise.
+        adapter.set(axes=("X",), multipliers=("X1",), mpg_delta=0)
+        manager.poll(-1)
         adapter.set(mpg_delta=8)
         self.assertEqual(manager.poll(0).events, [ROTATE_CW, ROTATE_CW])
         adapter.set(mpg_delta=-4)
@@ -268,18 +271,25 @@ class ApplicationInputPipelineTests(unittest.TestCase):
                         mpg_delta=4)
             app.poll()
             self.assertEqual(app.ui.current_screen, "EXPLORER")
+            # Fresh wheel rotation after detent settle (same-poll delta dropped).
+            adapter.set(mpg_delta=4)
+            app.poll()
             self.assertEqual(app.ui.selected_item().value, "b.nc")
 
             adapter.set(axes=("5",), multipliers=("X1",), deadman=True,
                         mpg_delta=4)
             app.poll()
             self.assertEqual(app.ui.current_screen, "CONFIGURATION")
+            adapter.set(mpg_delta=4)
+            app.poll()
             self.assertEqual(app.ui.focus["CONFIGURATION"], 1)
 
             adapter.set(axes=("6",), multipliers=("X100",), deadman=True,
                         mpg_delta=-4)
             app.poll()
             self.assertEqual(app.ui.current_screen, "PREVIEW")
+            adapter.set(mpg_delta=-4)
+            app.poll()
             self.assertEqual(app.state.preview_wheel_steps, -1)
             self.assertAlmostEqual(app.state.preview_position["X"], -0.1)
             adapter.set(mpg_delta=0, estop=True)

@@ -89,7 +89,13 @@ class RoundRenderer:
         window_start = max(0, min(selected - len(self.menu) + 1,
                                   len(items) - len(self.menu)))
         visible_items = items[window_start:window_start + len(self.menu)]
-        changed = self.menu_title.set(model["title"]) or changed
+        overlay = model.get("overlay")
+        # A large opaque E-stop modal would cover six navigation rows. Keep
+        # a persistent STOP/ALARM heading and footer instead on safe menus.
+        safety_banner = (not is_home and overlay is not None and
+                         overlay[0] in ("E-STOP", "ALARM"))
+        heading = overlay[0] if safety_banner else model["title"]
+        changed = self.menu_title.set(heading) or changed
         for index, component in enumerate(self.menu):
             text = ""
             if index < len(visible_items):
@@ -101,8 +107,12 @@ class RoundRenderer:
             selected - window_start, bool(visible_items)
         ) or changed
         page = "{}/{}".format(selected + 1, len(items)) if items else "-"
-        changed = self.menu_footer.set(page + "  BACK | HOME") or changed
-        changed = self.overlay.update(model.get("overlay")) or changed
+        footer = page + "  BACK | HOME"
+        if safety_banner:
+            footer = ("MOTION INHIBITED" if state.estop_observed or
+                      overlay[0] == "ALARM" else "HOLD TO RECOVER")
+        changed = self.menu_footer.set(footer) or changed
+        changed = self.overlay.update(None if safety_banner else overlay) or changed
         if not changed:
             self.skipped_count += 1
             return False

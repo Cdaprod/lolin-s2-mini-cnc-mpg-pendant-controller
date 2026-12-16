@@ -16,6 +16,7 @@ FN = "FN"
 CANCEL = "CANCEL"
 LONG_SELECT = "LONG_SELECT"
 LONG_FN = "LONG_FN"
+SIDE_HOLD = "SIDE_HOLD"
 HOME = "HOME"
 
 
@@ -207,15 +208,17 @@ class UIManager:
 
     @property
     def handwheel_mode(self):
+        # Safety warnings disable *motion*, not non-motion menu navigation.
+        # Controller and SafetyStateMachine still reject unauthorized commands.
         overlay = self.active_overlay()
-        if overlay and overlay[0] in (
-                "ESTOP", "ALARM", "CONTROLLER OFFLINE", "STREAM_ERROR"):
-            return DISABLED
+        if self.current_screen == "HOME":
+            if (overlay and overlay[0] in
+                    ("E-STOP", "ALARM", "CONTROLLER OFFLINE", "STREAM_ERROR")):
+                return DISABLED
+            if self.state.connection_state not in ("connected", "connecting"):
+                return DISABLED
         if self.confirmation:
             return NAVIGATION
-        if (self.current_screen == "HOME" and
-                self.state.connection_state not in ("connected", "connecting")):
-            return DISABLED
         return self.screen.wheel_mode
 
     def complete_boot(self):
@@ -324,6 +327,13 @@ class UIManager:
                 ("I2C", self.state.subsystems.get("i2c", "unknown")),
                 ("MCP23017", "0x{:02X}".format(self.state.mcp23017_address)
                  if self.state.mcp23017_detected else "not detected"),
+                ("MCP GPIO", "0x{:04X}".format(self.state.raw_input_gpio)
+                 if self.state.raw_input_gpio is not None else "unavailable"),
+                ("Input sample", "VALID" if self.state.input_valid else "FAILED"),
+                ("Axis detent", self.state.selected_physical_axis),
+                ("Step contact", self.state.selected_multiplier),
+                ("Jog rearm", "RELEASE HOLD" if self.state.jog_rearm_required
+                 else "READY"),
                 ("Wi-Fi", self.state.wifi_state),
                 ("SSID", self.state.wifi_ssid or "none"),
                 ("IP", self.state.wifi_ip or "none"),
@@ -498,6 +508,13 @@ class UIManager:
         if event == HOME:
             self.home()
             return None
+        if event == SIDE_HOLD:
+            # The physical side button always exits nested navigation. Its
+            # explicit recovery gesture never arms or starts machine motion.
+            self.home()
+            if self.state.estop_latched and not self.state.estop_observed:
+                return UICommand("ACTION", "ESTOP_RECOVER")
+            return None
         if (event == LONG_SELECT and self.state.estop_latched and
                 not self.state.estop_observed):
             return UICommand("ACTION", "ESTOP_RECOVER")
@@ -579,6 +596,10 @@ class UIManager:
             self.state.machine_state in ("idle", "jog") and
             self.state.selected_axis is not None and
             self.state.deadman_enabled and not self.state.estop_latched and
+            not self.state.estop_observed and
+            self.state.selected_multiplier in ("X1", "X10", "X100") and
+            self.state.jog_increment > 0 and self.state.input_valid and
+            not self.state.jog_rearm_required and
             self.state.alarm is None)
         model = {
             "screen": self.current_screen, "title": self.screen.title,
