@@ -33,6 +33,13 @@ class SafetyStateMachine:
             raise SafetyError("jog disallowed in " + self.state.machine_state)
         if self.state.selected_axis is None:
             raise SafetyError("axis selector is OFF")
+        if not self.state.input_valid:
+            raise SafetyError("physical input snapshot is unavailable")
+        if (self.state.selected_multiplier not in ("X1", "X10", "X100") or
+                self.state.jog_increment <= 0):
+            raise SafetyError("step selector is invalid")
+        if self.state.jog_rearm_required:
+            raise SafetyError("release jog hold to rearm")
 
     def require_command(self, motion=True):
         reason = self.inhibit_reason(require_deadman=motion)
