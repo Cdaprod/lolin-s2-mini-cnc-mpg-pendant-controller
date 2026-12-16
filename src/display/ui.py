@@ -327,6 +327,13 @@ class UIManager:
                 ("I2C", self.state.subsystems.get("i2c", "unknown")),
                 ("MCP23017", "0x{:02X}".format(self.state.mcp23017_address)
                  if self.state.mcp23017_detected else "not detected"),
+                ("MCP GPIO", "0x{:04X}".format(self.state.raw_input_gpio)
+                 if self.state.raw_input_gpio is not None else "unavailable"),
+                ("Input sample", "VALID" if self.state.input_valid else "FAILED"),
+                ("Axis detent", self.state.selected_physical_axis),
+                ("Step contact", self.state.selected_multiplier),
+                ("Jog rearm", "RELEASE HOLD" if self.state.jog_rearm_required
+                 else "READY"),
                 ("Wi-Fi", self.state.wifi_state),
                 ("SSID", self.state.wifi_ssid or "none"),
                 ("IP", self.state.wifi_ip or "none"),
