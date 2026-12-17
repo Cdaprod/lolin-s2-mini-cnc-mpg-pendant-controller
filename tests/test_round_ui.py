@@ -766,6 +766,7 @@ class RoundRendererTests(unittest.TestCase):
         state, ui, _, renderer = self.make_renderer()
         renderer.render(state)
         state.selected_axis = "Z"
+        state.selected_physical_axis = "Z"
         state.axis_transition_direction = 1
         state.selected_multiplier = "X100"
         state.resolution_transition_direction = -1
@@ -800,19 +801,20 @@ class RoundRendererTests(unittest.TestCase):
         ui.enter("SYSTEM")
         ui.detail_title = "Diagnostics"
         ui.enter("SYSTEM_INFO")
-        self.assertEqual(len(ui.items()), 26)
+        total = len(ui.items())
+        self.assertEqual(total, 27)
         renderer.render(ui.state)
         first = [line.value for line in renderer.menu]
         self.assertIn("CircuitPython", first[0])
-        for _ in range(25):
+        for _ in range(total - 1):
             ui.handle(ROTATE_CW)
         renderer.render(ui.state)
-        self.assertEqual(ui.focus["SYSTEM_INFO"], 25)
+        self.assertEqual(ui.focus["SYSTEM_INFO"], total - 1)
         self.assertTrue(any("Last error" in line.value for line in renderer.menu))
         ui.handle(ROTATE_CCW)
         renderer.render(ui.state)
-        self.assertEqual(ui.focus["SYSTEM_INFO"], 24)
-        for _ in range(24):
+        self.assertEqual(ui.focus["SYSTEM_INFO"], total - 2)
+        for _ in range(total - 2):
             ui.handle(ROTATE_CCW)
         renderer.render(ui.state)
         self.assertEqual([line.value for line in renderer.menu], first)
