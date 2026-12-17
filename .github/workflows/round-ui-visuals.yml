@@ -11,9 +11,13 @@ on:
       - '.github/workflows/round-ui-visuals.yml'
 jobs:
   snapshots:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -49,3 +53,72 @@ jobs:
             reports/round-ui/manifest.json
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    needs: snapshots
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.head.ref == 'feat/ambient-instrument-ui'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: round-ui-publish-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: round-ui-snapshots
+          path: snapshots
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const crypto = require('node:crypto');
+            const {owner, repo} = context.repo;
+            const number = context.payload.pull_request.number;
+            const head = context.payload.pull_request.head.sha;
+            const manifest = JSON.parse(fs.readFileSync('snapshots/manifest.json', 'utf8'));
+            if (manifest.pr_head_sha !== head || manifest.rendered_sha !== context.sha || String(manifest.run_id) !== String(context.runId)) throw Error('Provenance mismatch');
+            const getPR = async () => (await github.rest.pulls.get({owner, repo, pull_number:number})).data;
+            const start = '<!-- ambient-visual-review:start -->';
+            const end = '<!-- ambient-visual-review:end -->';
+            const current = await getPR();
+            if (current.head.sha !== head || current.state !== 'open') return;
+            if (!current.body?.includes(start) || !current.body.includes(end)) throw Error('Missing review markers');
+            const tree = [];
+            const names = new Set();
+            let total = 0;
+            for (const item of manifest.files) {
+              if (!/^[a-zA-Z0-9_-]+\.(png|gif)$/.test(item.name) || names.has(item.name)) throw Error('Invalid artifact name');
+              const file = fs.readFileSync('snapshots/' + item.name);
+              total += file.length;
+              if (total > 40*1024*1024 || file.length > 10*1024*1024) throw Error('Artifact budget exceeded');
+              if (crypto.createHash('sha256').update(file).digest('hex') !== item.sha256) throw Error('Checksum mismatch');
+              if (item.name.endsWith('.png') ? file.subarray(0,8).toString('hex') !== '89504e470d0a1a0a' : !/^GIF8[79]a$/.test(file.subarray(0,6).toString())) throw Error('Invalid image signature');
+              names.add(item.name);
+              const blob = await github.rest.git.createBlob({owner,repo,content:file.toString('base64'),encoding:'base64'});
+              tree.push({path:item.name,mode:'100644',type:'blob',sha:blob.data.sha});
+            }
+            if (!names.has('physical-pages-themed.png')) throw Error('Missing baseline contact sheet');
+            const meta = await github.rest.git.createBlob({owner,repo,content:JSON.stringify(manifest,null,2),encoding:'utf-8'});
+            tree.push({path:'manifest.json',mode:'100644',type:'blob',sha:meta.data.sha});
+            const t = await github.rest.git.createTree({owner,repo,tree});
+            const c = await github.rest.git.createCommit({owner,repo,message:'Visual snapshots for '+head,tree:t.data.sha,parents:[]});
+            const ref = 'refs/heads/visual-previews/pr-'+number+'/'+context.runId+'-'+process.env.GITHUB_RUN_ATTEMPT;
+            await github.rest.git.createRef({owner,repo,ref,sha:c.data.sha});
+            const base = 'https://raw.githubusercontent.com/'+owner+'/'+repo+'/'+c.data.sha+'/';
+            const run = 'https://github.com/'+owner+'/'+repo+'/actions/runs/'+context.runId;
+            const latest = await getPR();
+            if (latest.head.sha !== head || latest.state !== 'open') return;
+            const body = latest.body || '';
+            const a = body.indexOf(start), b = body.indexOf(end);
+            if (a < 0 || b < a || body.lastIndexOf(start) !== a || body.lastIndexOf(end) !== b) throw Error('Invalid review markers');
+            const old = body.slice(a,b).match(/<!-- visual-run:(\d+):(\d+) -->/);
+            if (old && (Number(old[1]) > context.runId || (Number(old[1]) === context.runId && Number(old[2]) >= Number(process.env.GITHUB_RUN_ATTEMPT)))) return;
+            const lines = [start, '<!-- visual-run:'+context.runId+':'+process.env.GITHUB_RUN_ATTEMPT+' -->', '**Host-rendered baseline / implementation snapshots**', 'PR head: `'+head+'` · Rendered revision: `'+manifest.rendered_sha+'`', '[CI run and downloadable artifacts]('+run+') · [Manifest]('+base+'manifest.json)', 'These are host approximations, not physical LCD captures. Ambient reference differences remain pending until matching fixtures exist.', ''];
+            for (const name of ['physical-pages-themed.png', ...Array.from(names).filter(n=>n!=='physical-pages-themed.png' && /^(home-|explorer-|alarm-|ambient-|.*contact-sheet|touch-.*\.gif)/.test(n))]) {
+              if (!names.has(name)) continue;
+              lines.push('**'+name+'**', '', '!['+name+']('+base+name+')', '');
+            }
+            lines.push('[All published images](https://github.com/'+owner+'/'+repo+'/tree/'+c.data.sha+')', '');
+            await github.rest.pulls.update({owner,repo,pull_number:number,body:body.slice(0,a)+lines.join('\n')+end+body.slice(b+end.length)});
