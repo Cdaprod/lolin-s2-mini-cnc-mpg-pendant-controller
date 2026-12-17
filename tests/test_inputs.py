@@ -42,8 +42,14 @@ class MPGTests(unittest.TestCase):
 
         adapter.set(axes=("4",), multipliers=("X10",), deadman=True,
                     mpg_delta=4)
-        result = manager.poll(1)
+        transition = manager.poll(1)
+        self.assertTrue(transition.selector_raw_changed)
+        self.assertFalse(state.selectors_valid)
+        self.assertEqual(transition.events, [])
+        # A candidate must remain stable before the new axis/step is adopted.
+        result = manager.poll(1.06)
 
+        self.assertTrue(state.selectors_valid)
         self.assertEqual(state.selected_axis, "A")
         self.assertEqual(state.jog_increment, 0.01)
         self.assertEqual(result.events, [])
