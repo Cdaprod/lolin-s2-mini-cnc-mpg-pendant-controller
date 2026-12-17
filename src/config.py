@@ -110,7 +110,7 @@ def load_config():
                          for name, logical in (
                              ("X", "AXIS_X"), ("Y", "AXIS_Y"),
                              ("Z", "AXIS_Z"), ("4", "AXIS_A"),
-                             ("5", "CONFIG"), ("6", "PREVIEW"))),
+                             ("5", "AXIS_B"), ("6", "AXIS_C"))),
         "axis_pins": _pin_map("MPG_PIN_AXIS_", ("X", "Y", "Z", "4", "5", "6")),
         "multiplier_pins": _pin_map("MPG_PIN_MULTIPLIER_", ("X1", "X10", "X100")),
         "button_pins": _pin_map("MPG_PIN_BUTTON_", (
