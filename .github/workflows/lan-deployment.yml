@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m unittest tests.test_deploy tests.test_deploy_lan -v
+      - run: python -m unittest tests.test_deploy tests.test_deploy_lan tests.test_deploy_auto -v
