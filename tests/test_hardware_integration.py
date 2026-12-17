@@ -285,8 +285,8 @@ class PhysicalInputTests(unittest.TestCase):
                     ("Y", "Y", "OPERATIONAL"),
                     ("Z", "Z", "OPERATIONAL"),
                     ("4", "A", "OPERATIONAL"),
-                    ("5", None, "CONFIGURATION"),
-                    ("6", None, "PREVIEW"))
+                    ("5", "B", "OPERATIONAL"),
+                    ("6", "C", "OPERATIONAL"))
         for physical, logical, page in expected:
             adapter.set(axes=(physical,), multipliers=("X1",))
             manager.poll(1)
@@ -373,7 +373,8 @@ class ApplicationInputPipelineTests(unittest.TestCase):
             app.poll()
             self.assertEqual(network.poll_count, 1)
 
-    def make_app(self, root, adapter=None):
+    def make_app(self, root, adapter=None, axis_map=None,
+                 selector_settle=None, selector_invalid_grace=None):
         jobs = os.path.join(root, "jobs")
         macros = os.path.join(root, "macros")
         os.mkdir(jobs)
@@ -381,12 +382,19 @@ class ApplicationInputPipelineTests(unittest.TestCase):
         clock = MutableClock()
         adapter = SyntheticInputAdapter() if adapter is None else adapter
         transport = MockTransport()
+        config = {"controller_mode": "mock", "jobs_path": jobs,
+                  "macros_path": macros, "status_interval": 100,
+                  "base_increment": 0.001, "jog_feed": 500,
+                  "mpg_counts_per_detent": 4, "button_debounce": 0.01,
+                  "button_long_press": 0.2}
+        if axis_map is not None:
+            config["axis_map"] = axis_map
+        if selector_settle is not None:
+            config["selector_settle"] = selector_settle
+        if selector_invalid_grace is not None:
+            config["selector_invalid_grace"] = selector_invalid_grace
         app = PendantApplication.from_config(
-            {"controller_mode": "mock", "jobs_path": jobs,
-             "macros_path": macros, "status_interval": 100,
-             "base_increment": 0.001, "jog_feed": 500,
-             "mpg_counts_per_detent": 4, "button_debounce": 0.01,
-             "button_long_press": 0.2},
+            config,
             transport=transport, display=ConsoleDisplay(lambda value: None),
             network_service=MockWiFiService([("Lab", -20)]),
             input_adapter=adapter, clock=clock,
@@ -636,7 +644,8 @@ class ApplicationInputPipelineTests(unittest.TestCase):
 
     def test_config_and_preview_wheels_are_non_motion(self):
         with tempfile.TemporaryDirectory() as root:
-            app, adapter, _ = self.make_app(root)
+            app, adapter, _ = self.make_app(root, axis_map={
+                "4": "FILES", "5": "CONFIG", "6": "PREVIEW"})
             baseline = sum(b"$J=" in data for data in app.transport.writes)
 
             adapter.set(axes=("5",), multipliers=("X1",), deadman=True,
@@ -665,7 +674,8 @@ class ApplicationInputPipelineTests(unittest.TestCase):
 
     def test_returning_to_xyz_restores_motion_only_after_safe_transition(self):
         with tempfile.TemporaryDirectory() as root:
-            app, adapter, _ = self.make_app(root)
+            app, adapter, _ = self.make_app(root, axis_map={
+                "4": "FILES", "5": "CONFIG", "6": "PREVIEW"})
             adapter.set(axes=("5",), multipliers=("X1",), deadman=True,
                         mpg_delta=4)
             app.poll()
