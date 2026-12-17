@@ -12,7 +12,10 @@ from urllib.parse import quote
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError
 
-import deploy
+try:
+    from . import deploy
+except ImportError:
+    import deploy
 
 MAINTENANCE = b"# LAN maintenance: no application or motion commands\n"
 PRIVATE = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
@@ -49,7 +52,9 @@ class Client:
     def put(self, path, data):
         for parent in reversed(Path(path).parents):
             if str(parent) != ".":
-                self.request("PUT", "/fs/" + quote(parent.as_posix()) + "/", b"")
+                directory = "/fs/" + quote(parent.as_posix()) + "/"
+                if self.request("GET", directory, missing=True) is None:
+                    self.request("PUT", directory, b"")
         self.request("PUT", "/fs/" + quote(path), data)
         if self.get(path) != data:
             raise deploy.DeployError("readback mismatch: " + path)
