@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import socket
 import sys
+import tempfile
+import time
 from urllib.parse import quote
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 from urllib.error import HTTPError
@@ -37,7 +39,7 @@ class Client:
 
     def request(self, method, path, data=None, missing=False):
         req = Request(self.base + path, data=data, method=method,
-                      headers={"Authorization": self.auth, "Content-Type": "application/octet-stream"})
+                      headers={"Authorization": self.auth, "Content-Type": "application/octet-stream", "Accept": "application/json"})
         try:
             with self.opener.open(req, timeout=15) as response:
                 return response.read()
@@ -49,6 +51,13 @@ class Client:
     def get(self, path):
         return self.request("GET", "/fs/" + quote(path), missing=True)
 
+    def delete(self, path):
+        if not deploy.managed_path(path) and path != deploy.MANIFEST_NAME:
+            raise deploy.DeployError("unsafe deletion")
+        self.request("DELETE", "/fs/" + quote(path), missing=True)
+        if self.get(path) is not None:
+            raise deploy.DeployError("delete verification failed: " + path)
+
     def put(self, path, data):
         for parent in reversed(Path(path).parents):
             if str(parent) != ".":
@@ -56,8 +65,14 @@ class Client:
                 if self.request("GET", directory, missing=True) is None:
                     self.request("PUT", directory, b"")
         self.request("PUT", "/fs/" + quote(path), data)
-        if self.get(path) != data:
-            raise deploy.DeployError("readback mismatch: " + path)
+        for attempt in range(5):
+            try:
+                if self.get(path) == data:
+                    return
+            except (OSError, deploy.DeployError):
+                pass
+            time.sleep(1)
+        raise deploy.DeployError("readback mismatch: " + path)
 
 def plan(client, root):
     boot = client.get("boot_out.txt") or b""
@@ -67,7 +82,36 @@ def plan(client, root):
     desired = {p: (root / p).read_bytes() for p in files}
     if any(not deploy.managed_path(p) for p in files):
         raise deploy.DeployError("unsafe runtime path")
-    old = {p: client.get(p) for p in files}
+    previous = client.get(deploy.MANIFEST_NAME)
+    with tempfile.TemporaryDirectory() as directory:
+        target = Path(directory)
+        if previous is not None:
+            (target / deploy.MANIFEST_NAME).write_bytes(previous)
+        stale = set(deploy.read_manifest(target).get("managed_files", [])) - set(files)
+        if any(not deploy.managed_path(p) for p in stale):
+            raise deploy.DeployError("retired boot file requires USB reconciliation")
+        settings = client.get("settings.toml")
+        if settings is None:
+            raise deploy.DeployError("device settings missing")
+        (target / "settings.toml").write_bytes(settings)
+        values, _ = deploy.parse_settings(target / "settings.toml", required=True)
+        deploy.validate_profiles(values)
+        for module in ("adafruit_gc9a01a", "adafruit_cst8xx"):
+            for suffix in (".py", ".mpy", "/__init__.py", "/__init__.mpy"):
+                path = "lib/" + module + suffix
+                if path in stale:
+                    continue
+                data = desired.get(path)
+                if data is None:
+                    data = client.get(path)
+                if data is not None:
+                    local = target / path
+                    local.parent.mkdir(parents=True, exist_ok=True)
+                    local.write_bytes(data)
+        problems = deploy.dependency_problems(values, root=root, target=target)
+        if problems:
+            raise deploy.DeployError("; ".join(problems))
+    old = {p: client.get(p) for p in sorted(set(files) | stale)}
     if old.get("code.py") is None:
         raise deploy.DeployError("existing code.py required")
     return desired, old
@@ -95,11 +139,31 @@ def execute(client, desired, old, snapshot, commit):
     for path, data in desired.items():
         if path != "code.py" and client.get(path) != data:
             raise deploy.DeployError("verification failed: " + path)
+    for path in sorted(set(old) - set(desired)):
+        if old[path] is not None:
+            client.delete(path)
     client.put(deploy.MANIFEST_NAME, json.dumps(manifest).encode())
     client.put("code.py", desired["code.py"])
     for path, data in desired.items():
         if client.get(path) != data:
             raise deploy.DeployError("final verification failed: " + path)
+
+def rollback(client, snapshot):
+    missing = json.loads((snapshot / "snapshot.json").read_text())["missing"]
+    paths = [p.relative_to(snapshot).as_posix() for p in snapshot.rglob("*") if p.is_file() and p.name != "snapshot.json"]
+    allowed = lambda p: isinstance(p, str) and (deploy.managed_path(p) or p == deploy.MANIFEST_NAME)
+    if not all(allowed(p) for p in paths + missing) or "code.py" not in paths or set(paths) & set(missing):
+        raise deploy.DeployError("invalid rollback snapshot")
+    if any((snapshot / p).is_symlink() for p in paths):
+        raise deploy.DeployError("symlink in rollback snapshot")
+    client.put("code.py", MAINTENANCE)
+    for path in paths:
+        if path != "code.py":
+            client.put(path, (snapshot / path).read_bytes())
+    for path in missing:
+        client.delete(path)
+    client.put("code.py", (snapshot / "code.py").read_bytes())
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -107,16 +171,27 @@ def main(argv=None):
     parser.add_argument("--port", type=int, default=80)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--rollback", action="store_true")
     mode.add_argument("--verify", action="store_true")
     parser.add_argument("--machine-isolated", action="store_true")
     parser.add_argument("--snapshot", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.apply and (not args.machine_isolated or args.snapshot is None):
+        if (args.apply or args.rollback) and (not args.machine_isolated or args.snapshot is None):
             raise deploy.DeployError("apply requires physical isolation confirmation and a new snapshot directory")
         client = Client(args.host, os.environ.get("MPG_API_PASSWORD"), args.port)
+        if args.apply or args.rollback:
+            disk = json.loads(client.request("GET", "/fs/"))
+            if disk.get("writable") is not True:
+                raise deploy.DeployError("remote filesystem is not writable")
+        if args.rollback:
+            boot = client.get("boot_out.txt") or b""
+            if not all(s in boot.lower() for s in (b"circuitpython", b"xiao", b"esp32")):
+                raise deploy.DeployError("unexpected rollback target")
+            rollback(client, args.snapshot)
+            return 0
         desired, old = plan(client, deploy.ROOT)
-        changed = [p for p in desired if desired[p] != old[p]]
+        changed = [p for p in old if desired.get(p) != old[p]]
         print("Changed files:", ", ".join(changed) or "none")
         if args.verify and changed:
             raise deploy.DeployError("runtime differs from checkout")
@@ -127,7 +202,7 @@ def main(argv=None):
             execute(client, desired, old, args.snapshot, commit)
             print("File verification passed; physical acceptance still required")
         return 0
-    except (OSError, deploy.DeployError) as exc:
+    except (OSError, ValueError, KeyError, deploy.DeployError) as exc:
         print("LAN deployment error: {}. Keep machine isolated; inspect snapshot and use USB recovery if needed.".format(exc), file=sys.stderr)
         return 1
 
