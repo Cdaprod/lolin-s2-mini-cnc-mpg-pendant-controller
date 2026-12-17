@@ -101,7 +101,8 @@ class InputAcceptanceTests(unittest.TestCase):
 
     def test_off_resets_advanced_page_to_safe_neutral(self):
         state = PendantState()
-        selectors = SelectorModel(state, {"4": "FILES"})
+        selectors = SelectorModel(state, {"4": "FILES", "5": "CONFIG",
+                                          "6": "PREVIEW"})
         for detent, page in (("4", "EXPLORER"), ("5", "CONFIGURATION"),
                              ("6", "PREVIEW")):
             selectors.select_axis(detent)
