@@ -67,9 +67,19 @@ MPG_DIRECTION="1"
 MPG_AXIS_MAP_X="AXIS_X"
 MPG_AXIS_MAP_Y="AXIS_Y"
 MPG_AXIS_MAP_Z="AXIS_Z"
+# Manufacturer detents A/B/C are MCP contacts 4/5/6. Default: six
+# motion-axis selections. Choose pages per position by overriding any of
+# these values with FILES (Explorer), CONFIG, or PREVIEW. A page selection
+# never authorizes jogging; motion safety continues to use selected_axis.
+# Example page-only A/B/C configuration:
+# MPG_AXIS_MAP_4="FILES"
+# MPG_AXIS_MAP_5="CONFIG"
+# MPG_AXIS_MAP_6="PREVIEW"
 MPG_AXIS_MAP_4="AXIS_A"
-MPG_AXIS_MAP_5="CONFIG"
-MPG_AXIS_MAP_6="PREVIEW"
+MPG_AXIS_MAP_5="AXIS_B"
+MPG_AXIS_MAP_6="AXIS_C"
+# The physical 4/5/6 contacts are wired to GPA3/GPA4/GPA5 regardless of
+# whether their configured functions are axes or pages.
 MPG_PIN_AXIS_X="GPA0"
 MPG_PIN_AXIS_Y="GPA1"
 MPG_PIN_AXIS_Z="GPA2"
