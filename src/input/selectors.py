@@ -2,15 +2,24 @@
 
 DEFAULT_AXIS_MAP = {
     "X": "AXIS_X", "Y": "AXIS_Y", "Z": "AXIS_Z",
-    # The manufacturer's selector position 4 is the machine's fourth axis.
-    # Menus remain available through the touchscreen and momentary controls.
-    "4": "AXIS_A", "5": "CONFIG", "6": "PREVIEW",
+    # Physical A/B/C detents default to axes; menus are opt-in via
+    # MPG_AXIS_MAP_4/5/6 = FILES/CONFIG/PREVIEW in settings.toml.
+    "4": "AXIS_A", "5": "AXIS_B", "6": "AXIS_C",
 }
 MOTION_AXES = ("X", "Y", "Z", "A", "B", "C")
 PAGE_FOR_FUNCTION = {
     "FILES": "EXPLORER", "CONFIG": "CONFIGURATION", "PREVIEW": "PREVIEW",
 }
 MULTIPLIERS = {"X1": 1, "X10": 10, "X100": 100}
+
+# The MCP23017 contact identifiers are not logical motion axes or UI pages.
+PHYSICAL_AXIS_LABELS = {"4": "A", "5": "B", "6": "C"}
+
+
+def physical_axis_label(contact):
+    """Present the actual physical detent independently of its function."""
+    key = str(contact or "OFF").upper()
+    return PHYSICAL_AXIS_LABELS.get(key, key)
 
 
 class SelectorError(ValueError):
