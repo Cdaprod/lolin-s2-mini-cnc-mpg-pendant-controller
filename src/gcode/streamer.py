@@ -46,9 +46,12 @@ class GCodeStreamer:
 
     def inhibit(self):
         """Stop producing/sending file commands after an observed safety event."""
-        self.controller.realtime("hold")
         self.controller.discard_queued("stream")
         self._finish("inhibited")
+        try:
+            self.controller.realtime("hold")
+        except (OSError, RuntimeError) as exc:
+            self.state.error = "feed hold not delivered: {}".format(type(exc).__name__)
 
     def _finish(self, result):
         if self.job:
