@@ -20,6 +20,7 @@ class PendantState:
         self.selected_axis = None
         self.selector_function = "OFF"
         self.selectors_valid = True
+        self.selector_transition_pending = False
         self.selector_error = None
         # None means no physical input backend is configured; it is not a
         # positive hardware-health claim. False means a configured read failed.
