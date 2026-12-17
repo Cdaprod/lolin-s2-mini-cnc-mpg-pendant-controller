@@ -2,6 +2,7 @@
 
 from .text_entry import TextEntry
 from .navigation import menu_window_start
+from src.input.selectors import physical_axis_label
 
 MOTION = "MOTION"
 NAVIGATION = "NAVIGATION"
@@ -21,6 +22,13 @@ SIDE_HOLD = "SIDE_HOLD"
 HOME = "HOME"
 
 _DETAILS_UNSET = object()
+
+
+def _contact_summary(contacts):
+    """Human-readable raw MCP selector diagnostics without implying validity."""
+    if contacts is None:
+        return "unavailable"
+    return ", ".join(contacts) if contacts else "(none)"
 
 
 class TouchEvent:
@@ -384,7 +392,9 @@ class UIManager:
                  if self.state.raw_input_gpio is not None else "unavailable"),
                 ("Input sample", "VALID" if self.state.input_valid is True else
                  "FAILED" if self.state.input_valid is False else "UNKNOWN"),
-                ("Axis detent", self.state.selected_physical_axis),
+                ("Axis detent", physical_axis_label(
+                    self.state.selected_physical_axis)),
+                ("Axis contact", _contact_summary(self.state.raw_axis_contacts)),
                 ("Step contact", self.state.selected_multiplier),
                 ("Jog rearm", "RELEASE HOLD" if self.state.jog_rearm_required
                  else "READY"),
@@ -419,8 +429,11 @@ class UIManager:
                 health = "valid"
                 if (self.state.selectors_valid or
                         self.state.selector_transition_pending):
-                    axis = self.state.selected_axis or "OFF"
-                    selector = self.state.selected_physical_axis or "OFF"
+                    axis = self.state.selected_axis or (
+                        "PAGE" if self.state.selector_function in
+                        ("FILES", "CONFIG", "PREVIEW") else "OFF")
+                    selector = physical_axis_label(
+                        self.state.selected_physical_axis)
                     increment = self.state.selected_multiplier
                 else:
                     axis = selector = increment = "invalid"
@@ -440,6 +453,11 @@ class UIManager:
                 ("Input sample", health),
                 ("Axis", axis),
                 ("Selector", selector),
+                ("Raw axis contacts", _contact_summary(
+                    self.state.raw_axis_contacts)),
+                ("Raw step contacts", _contact_summary(
+                    self.state.raw_multiplier_contacts)),
+                ("Configured function", self.state.selector_function),
                 ("Increment", increment),
                 ("Wheel", wheel),
                 ("SELECT button", select),
@@ -816,7 +834,13 @@ class UIManager:
             "wheel_mode": self.handwheel_mode, "selected": selected,
             "items": [(item.label, item.enabled, item.reason) for item in items],
             "overlay": self.active_overlay(), "dirty": self.dirty,
-            "axis_selector": self.state.selected_axis or "OFF",
+            # Physical detent is an operator indication, never a motion grant.
+            # A contact mapped to PREVIEW remains C, not a fictitious OFF.
+            "axis_selector": physical_axis_label(
+                self.state.selected_physical_axis),
+            "motion_axis": self.state.selected_axis,
+            "raw_axis_contacts": self.state.raw_axis_contacts,
+            "raw_multiplier_contacts": self.state.raw_multiplier_contacts,
             "resolution_selector": self.state.selected_multiplier,
             "selector_transition_pending": getattr(
                 self.state, "selector_transition_pending", False),
@@ -848,6 +872,8 @@ class UIManager:
                             else "GRBL OFFLINE"),
             "selector_function": self.state.selector_function,
             "physical_selector": self.state.selected_physical_axis,
+            "physical_selector_label": physical_axis_label(
+                self.state.selected_physical_axis),
         }
         if self.current_screen == "CONTROLLER_INFO":
             model["title"] = self.detail_title or model["title"]
