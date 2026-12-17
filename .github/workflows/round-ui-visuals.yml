@@ -113,11 +113,16 @@ jobs:
             const comments = await github.paginate(github.rest.issues.listComments,{owner,repo,issue_number:number,per_page:100});
             if (!comments.some(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(marker))) {
               const source = 'https://github.com/'+owner+'/'+repo+'/commit/'+head;
+              const commit = (await github.rest.repos.getCommit({owner,repo,ref:head,per_page:100})).data;
+              const changed = commit.files || [];
+              const safe = value => String(value).replace(/[<>&]/g, ch => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[ch])).replace(/[@`]/g, ch => ch === '@' ? '＠' : '′');
+              const message = safe(commit.commit.message).split('\n').map(line => '> '+line).join('\n> ');
+              const changes = changed.map(file => '- `'+safe(file.filename)+'` — '+file.status+' (+'+file.additions+' / −'+file.deletions+')');
               await github.rest.issues.createComment({owner,repo,issue_number:number,body:[
                 marker, '### Visual history — '+head.slice(0,7),
                 '[Source commit]('+source+') · [CI run]('+run+') · [Manifest]('+base+'manifest.json)',
                 'Rendered revision: `'+manifest.rendered_sha+'` (host approximation).',
-                '', '![physical-pages-themed.png]('+base+'physical-pages-themed.png)', ''
+                '', '**Changes made**', '', message, '', ...changes, '', '**Rendered artifact**', '', '![physical-pages-themed.png]('+base+'physical-pages-themed.png)', ''
               ].join('\n')});
             }
             const latest = await getPR();
