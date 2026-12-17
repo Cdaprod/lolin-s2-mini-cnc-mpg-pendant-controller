@@ -417,7 +417,8 @@ class UIManager:
                 select = "unavailable"
             else:
                 health = "valid"
-                if self.state.selectors_valid:
+                if (self.state.selectors_valid or
+                        self.state.selector_transition_pending):
                     axis = self.state.selected_axis or "OFF"
                     selector = self.state.selected_physical_axis or "OFF"
                     increment = self.state.selected_multiplier
@@ -816,9 +817,9 @@ class UIManager:
             "items": [(item.label, item.enabled, item.reason) for item in items],
             "overlay": self.active_overlay(), "dirty": self.dirty,
             "axis_selector": self.state.selected_axis or "OFF",
-            "resolution_selector": (
-                self.state.selected_multiplier
-                if getattr(self.state, "selectors_valid", True) else "INVALID"),
+            "resolution_selector": self.state.selected_multiplier,
+            "selector_transition_pending": getattr(
+                self.state, "selector_transition_pending", False),
             "selectors_valid": getattr(self.state, "selectors_valid", True),
             "input_valid": getattr(self.state, "input_valid", None),
             "input_error": getattr(self.state, "input_error", None),
