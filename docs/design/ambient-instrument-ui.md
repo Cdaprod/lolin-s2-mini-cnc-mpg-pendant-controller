@@ -64,3 +64,28 @@ Selector assignments remain configurable; do not change input decoding.
 - [ ] Physical visual acceptance before deployment.
 
 This initial documentation commit does not implement or qualify firmware.
+
+## Illustrated page compositions
+
+![Four dedicated page compositions](references/approved-page-compositions.svg)
+
+[Open page illustration](references/approved-page-compositions.svg). Vector reconstruction of IMG_1118.jpeg, not the original JPEG or firmware output.
+
+Home prioritizes coordinate telemetry; Explorer centers the selected filename with neighboring entries subdued; Configuration uses a radial value control for editable numeric settings; Preview presents actual available geometry and filename, with an explicit unavailable state when necessary. Safety and connection indicators must remain legible even though omitted from this simplified illustration.
+
+## Illustrated reusable components
+
+![Reusable ambient instrument components](references/component-illustrations.svg)
+
+[Open component illustration](references/component-illustrations.svg). Vector reconstruction of IMG_1122.jpeg, with AmbientSurface included for completeness.
+
+| Primitive | Rendering and acceptance |
+|---|---|
+| AmbientSurface | Cached radial gradient, smooth falloff, no per-frame full-screen allocation |
+| ConcentricBezel | Continuous graphite ring, directional highlights, shared across all pages |
+| PrimaryReadout | Optically centered white numeric glyphs; accommodate signed and long values |
+| InsetSelection | Rounded blue-gray surface, centered selected text, clip or abbreviate long filenames |
+| RadialValueControl | Retained arc and value; update from authorized configuration state only |
+| ToolpathViewport | Clip actual geometry to safe bounds; sample illustration is not machine data |
+
+Original JPEG transfer and physical visual comparison remain outstanding. The SVGs are reconstructed documentation assets, not pixel-identical originals.
