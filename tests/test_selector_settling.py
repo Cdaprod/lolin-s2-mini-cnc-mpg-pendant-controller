@@ -104,7 +104,7 @@ class SelectorSettlingTests(unittest.TestCase):
         self.assertEqual(self.state.selected_axis, "X")
         for index, (contact, axis) in enumerate((
                 ("Y", "Y"), ("Z", "Z"), ("4", "A"),
-                ("5", "B"), ("6", "C")):
+                ("5", "B"), ("6", "C"))):
             now = 1.0 + index
             previous_axis = self.state.selected_axis
             self.adapter.set(axes=(contact,), mpg_delta=4)
