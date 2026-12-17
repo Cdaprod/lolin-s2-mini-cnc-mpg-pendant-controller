@@ -115,3 +115,15 @@ Four initial commits precede this roadmap. The 17-commit estimate is illustrativ
 Extend the existing host renderer and CI rather than introducing an unrelated rendering implementation. Produce native 240×240 PNGs for HOME, EXPLORER, CONFIGURATION, PREVIEW, all six shared primitives, normal/OFF/inhibited/E-stop/recovery/disconnected states, invalid selector, long filenames, empty storage and unavailable geometry. Use deterministic fixture inputs, actual runtime assets and shared composition logic; label any host approximation. Never fabricate machine data.
 
 Publish a contact sheet and per-view reference/current/difference images, manifest (head SHA, run ID, renderer version, fixture inputs, dimensions, checksums, test status), and downloadable Actions artifact. Keep approved references immutable. A trusted publishing job should expose durable image URLs (e.g. a dedicated preview branch with SHA-scoped paths) and update only a marker-delimited visual review section in PR #31. GitHub Actions artifact ZIP links alone are not inline image URLs. Do not execute untrusted PR code with write credentials; use least privilege, validate artifact paths and SHA, reject stale runs, and preserve manual PR text. Show pending/failed status and never label stale previews current. No automatic acceptance, merge, deployment or motion. Physical LCD review remains separate. Implementation of this CI publishing mechanism is planned, not yet active.
+
+## Material anatomy
+
+![Material anatomy](references/ambient-material-anatomy.svg)
+
+Reconstruction of IMG_1127.jpeg. Directional bevel, recessed perimeter, ambient illumination and optical falloff are shared material layers. Palette: #080A0B, #14181C, #343A40, #676D73, #285B75, #B1DAED.
+
+## Operational state reference
+
+![Operational states](references/operational-state-reference.svg)
+
+Reconstruction of IMG_1128.jpeg. READY is not an independent authorization signal; OFF, INHIBITED and E-STOP must reflect authoritative state. Red safety overlay takes immediate precedence. Original JPEG binaries are not yet committed.
