@@ -36,7 +36,9 @@ class MPGTests(unittest.TestCase):
     def test_selector_change_discards_encoder_delta_from_same_poll(self):
         state = PendantState()
         adapter = SyntheticInputAdapter()
-        manager = InputManager(state, adapter, counts_per_detent=4)
+        manager = InputManager(state, adapter, counts_per_detent=4,
+                               selector_settle=0.05,
+                               selector_invalid_grace=0.2)
         adapter.set(axes=("X",), multipliers=("X1",), mpg_delta=0)
         manager.poll(0)
 
