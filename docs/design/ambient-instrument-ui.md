@@ -89,3 +89,29 @@ Home prioritizes coordinate telemetry; Explorer centers the selected filename wi
 | ToolpathViewport | Clip actual geometry to safe bounds; sample illustration is not machine data |
 
 Original JPEG transfer and physical visual comparison remain outstanding. The SVGs are reconstructed documentation assets, not pixel-identical originals.
+
+## Implementation roadmap
+
+| Phase | Planned commit | Scope |
+|---|---|---|
+| 1 | docs(ui): complete authoritative visual reference collection | Original images, depth anatomy, screen family, acceptance |
+| 2 | feat(ui): implement ambient instrument materials and design tokens | materials.py, typography.py, theme.py, geometry.py, bezel_palette.py, offline asset generator |
+| 3 | feat(ui): implement reusable ambient instrument components | AmbientSurface, ConcentricBezel, PrimaryReadout, InsetSelection, RadialValueControl, ToolpathViewport; reuse existing components |
+| 4a | feat(ui): compose ambient home and jog page | pages/home.py |
+| 4b | feat(ui): compose ambient file explorer | pages/explorer.py |
+| 4c | feat(ui): compose radial configuration controls | pages/configuration.py |
+| 4d | feat(ui): compose data-driven toolpath preview | pages/preview.py |
+| 5 | refactor(ui): integrate dedicated ambient page compositions | renderer.py, display.py, pages registry, effects.py, rotor.py, settings fallback |
+| 6 | feat(ui): integrate semantic illumination and safety overlays | Explicit disconnected, invalid, inhibited, E-stop and recovery states; no authorization changes |
+| 7 | perf(ui): optimize ambient assets and retained display rendering | Indexed bitmaps, cached palettes, retained groups, selective updates, font subsets, measured heap and refresh |
+| 8a | test(ui): qualify ambient instrument visual and functional regressions | Native 240×240 fixtures and existing tests |
+| 8b | docs(ui): publish native-resolution previews and acceptance results | Revision-bound visual evidence |
+| 9 | docs(ui): record physical display acceptance | Owner hardware review; no deployment without authorization |
+
+Four initial commits precede this roadmap. The 17-commit estimate is illustrative; documentation updates may add commits.
+
+## CI visual review contract
+
+Extend the existing host renderer and CI rather than introducing an unrelated rendering implementation. Produce native 240×240 PNGs for HOME, EXPLORER, CONFIGURATION, PREVIEW, all six shared primitives, normal/OFF/inhibited/E-stop/recovery/disconnected states, invalid selector, long filenames, empty storage and unavailable geometry. Use deterministic fixture inputs, actual runtime assets and shared composition logic; label any host approximation. Never fabricate machine data.
+
+Publish a contact sheet and per-view reference/current/difference images, manifest (head SHA, run ID, renderer version, fixture inputs, dimensions, checksums, test status), and downloadable Actions artifact. Keep approved references immutable. A trusted publishing job should expose durable image URLs (e.g. a dedicated preview branch with SHA-scoped paths) and update only a marker-delimited visual review section in PR #31. GitHub Actions artifact ZIP links alone are not inline image URLs. Do not execute untrusted PR code with write credentials; use least privilege, validate artifact paths and SHA, reject stale runs, and preserve manual PR text. Show pending/failed status and never label stale previews current. No automatic acceptance, merge, deployment or motion. Physical LCD review remains separate. Implementation of this CI publishing mechanism is planned, not yet active.
