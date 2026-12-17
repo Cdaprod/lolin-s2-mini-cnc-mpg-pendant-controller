@@ -33,6 +33,8 @@ class SafetyStateMachine:
             raise SafetyError("UI context does not own machine motion")
         if self.state.machine_state not in self.JOG_STATES:
             raise SafetyError("jog disallowed in " + self.state.machine_state)
+        if not getattr(self.state, "selectors_valid", True):
+            raise SafetyError("axis or increment selector state is invalid")
         if self.state.selected_axis is None:
             raise SafetyError("axis selector is OFF")
         if (self.state.selected_multiplier not in ("X1", "X10", "X100") or
@@ -40,8 +42,6 @@ class SafetyStateMachine:
             raise SafetyError("step selector is invalid")
         if self.state.jog_rearm_required:
             raise SafetyError("release jog hold to rearm")
-        if not getattr(self.state, "selectors_valid", True):
-            raise SafetyError("axis or increment selector state is invalid")
 
     def require_command(self, motion=True):
         reason = self.inhibit_reason(require_deadman=motion)
