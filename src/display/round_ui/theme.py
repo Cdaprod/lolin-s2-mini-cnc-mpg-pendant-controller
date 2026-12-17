@@ -4,6 +4,20 @@ Add a palette to THEMES and set MPG_UI_THEME in settings.toml to activate it.
 The original symbols remain for compatibility with existing renderers.
 """
 
+# Owner-approved material calibration; percentages are design-space values,
+# not physical backlight PWM. Falloff is the intermediate radial stop.
+AMBIENT_MATERIAL = {
+    "illumination_percent": 20,
+    "falloff_percent": 20,
+    "bevel_px": 3,
+    "outer": 0x080A0B,
+    "recess": 0x14181C,
+    "graphite": 0x343A40,
+    "directional_highlight": 0x676D73,
+    "illumination": 0x285B75,
+    "accent": 0xB1DAED,
+}
+
 THEMES = {
     "industrial": {
         "background": 0x030708, "panel": 0x101719, "text": 0xF4F7F8,
