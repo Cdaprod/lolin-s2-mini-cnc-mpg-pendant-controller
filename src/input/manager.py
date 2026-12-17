@@ -137,7 +137,7 @@ class InputManager:
             self.state.selector_transition_pending = False
             self.state.selector_error = reason
             self.state.error = reason
-            return True
+            return False
 
         axis_changed, axis_settled, axis_value = self.axis_filter.update(
             axes, now, self.selectors.axis_map, "OFF")
