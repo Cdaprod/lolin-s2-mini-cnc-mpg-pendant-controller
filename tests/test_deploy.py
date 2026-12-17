@@ -241,13 +241,17 @@ class DeploymentCLITests(unittest.TestCase):
             settings = target / "settings.toml"
             settings.write_text('MPG_BOARD_PROFILE="xiao_esp32s3"\n',
                                 encoding="utf-8")
-            before = {path.name: path.read_bytes() for path in target.iterdir()}
+            def snapshot():
+                return {path.relative_to(target).as_posix():
+                        None if path.is_dir() else path.read_bytes()
+                        for path in target.rglob("*")}
+            before = snapshot()
             with patch.object(deploy, "target_is_writable", return_value=False):
                 result = self.run_cli(target)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("mounted read-only", result.stderr)
             self.assertEqual(
-                {path.name: path.read_bytes() for path in target.iterdir()}, before)
+                snapshot(), before)
             self.assertFalse(any(target.rglob("*.tmp")))
 
     def test_previous_boot_manifest_is_safely_reconciled(self):
