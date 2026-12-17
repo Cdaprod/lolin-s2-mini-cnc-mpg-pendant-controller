@@ -82,8 +82,10 @@ class CircuitPythonInputAdapter:
         else:
             a = self._active(self.inputs["A"], self.mpg_active_low)
             b = self._active(self.inputs["B"], self.mpg_active_low)
+        raw_gpio = (self.resources[0].value if self.selector_refresh is not None
+                    and self.resources else None)
         return InputSnapshot(a, b, axes, multipliers, buttons, estop,
-                             deadman, delta)
+                             deadman, delta, raw_gpio=raw_gpio)
 
 
 def _input_pin(board, digitalio, name, pull_up=True):
@@ -107,8 +109,12 @@ def resolve_native_pin(board, name):
         return getattr(board, value)
     # XIAO underside JTAG pads may not be exported by board.py.
     if value.upper().startswith("GPIO") and value[4:].isdigit():
-        import microcontroller
-        pin = getattr(microcontroller.pin, value.upper(), None)
+        try:
+            import microcontroller
+        except ImportError:
+            microcontroller = None
+        pin = (getattr(microcontroller.pin, value.upper(), None)
+               if microcontroller is not None else None)
         if pin is not None:
             return pin
     raise ValueError("native board pin is unavailable: " + value)

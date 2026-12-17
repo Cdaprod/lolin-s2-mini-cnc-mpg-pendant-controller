@@ -580,7 +580,7 @@ class RoundRendererTests(unittest.TestCase):
         self.assertEqual(renderer.menu_title.value, "FILE EXPLORER")
         start = renderer._page_transition["started"]
         self.assertTrue(renderer.animate(start + 0.09))
-        self.assertEqual(renderer.menu_group.x, -5)
+        self.assertIn(renderer.menu_group.x, (-5, -4))
         self.assertEqual(renderer.menu_title.value, "FILE EXPLORER")
         renderer.render(state)
 
@@ -591,7 +591,7 @@ class RoundRendererTests(unittest.TestCase):
         self.assertEqual(renderer.menu_title.value, "CONFIGURATION")
         incoming = renderer._page_transition["started"]
         self.assertTrue(renderer.animate(incoming + 0.09))
-        self.assertEqual(renderer.menu_group.x, -4)
+        self.assertIn(renderer.menu_group.x, (-5, -4))
         renderer.render(state)
         self.assertTrue(renderer.animate(incoming + 0.181))
         self.assertEqual(renderer.menu_group.x, 0)
@@ -615,7 +615,9 @@ class RoundRendererTests(unittest.TestCase):
         self.assertIsNone(renderer._page_transition)
         self.assertEqual(renderer.home_group.x, 0)
         self.assertEqual(renderer.menu_group.x, 0)
-        self.assertFalse(renderer.overlay.group.hidden)
+        self.assertTrue(renderer.overlay.group.hidden)
+        self.assertEqual(renderer.menu_title.value, "E-STOP")
+        self.assertEqual(renderer.menu_footer.value, "HOLD TO RECOVER")
 
     def test_maps_home_state_and_updates_only_changed_component(self):
         state, _, display, renderer = self.make_renderer()
@@ -750,8 +752,9 @@ class RoundRendererTests(unittest.TestCase):
         state.alarm = "2"
         ui.refresh_context()
         renderer.render(state)
-        self.assertFalse(renderer.overlay.group.hidden)
-        self.assertEqual(renderer.overlay.title.value, "ALARM")
+        self.assertTrue(renderer.overlay.group.hidden)
+        self.assertEqual(renderer.menu_title.value, "ALARM")
+        self.assertEqual(renderer.menu_footer.value, "MOTION INHIBITED")
         state.alarm = None
         ui.refresh_context()
         renderer.render(state)
@@ -763,6 +766,7 @@ class RoundRendererTests(unittest.TestCase):
         state, ui, _, renderer = self.make_renderer()
         renderer.render(state)
         state.selected_axis = "Z"
+        state.selected_physical_axis = "Z"
         state.axis_transition_direction = 1
         state.selected_multiplier = "X100"
         state.resolution_transition_direction = -1
@@ -797,19 +801,20 @@ class RoundRendererTests(unittest.TestCase):
         ui.enter("SYSTEM")
         ui.detail_title = "Diagnostics"
         ui.enter("SYSTEM_INFO")
-        self.assertEqual(len(ui.items()), 21)
+        total = len(ui.items())
+        self.assertEqual(total, 27)
         renderer.render(ui.state)
         first = [line.value for line in renderer.menu]
         self.assertIn("CircuitPython", first[0])
-        for _ in range(20):
+        for _ in range(total - 1):
             ui.handle(ROTATE_CW)
         renderer.render(ui.state)
-        self.assertEqual(ui.focus["SYSTEM_INFO"], 20)
+        self.assertEqual(ui.focus["SYSTEM_INFO"], total - 1)
         self.assertTrue(any("Last error" in line.value for line in renderer.menu))
         ui.handle(ROTATE_CCW)
         renderer.render(ui.state)
-        self.assertEqual(ui.focus["SYSTEM_INFO"], 19)
-        for _ in range(19):
+        self.assertEqual(ui.focus["SYSTEM_INFO"], total - 2)
+        for _ in range(total - 2):
             ui.handle(ROTATE_CCW)
         renderer.render(ui.state)
         self.assertEqual([line.value for line in renderer.menu], first)

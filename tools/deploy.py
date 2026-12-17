@@ -204,6 +204,7 @@ def reconcile(template_path, local_path, device_path, apply_local=False,
     xiao = literal_value(selected_board) == "xiao_esp32s3"
     outdated = {"MPG_PIN_A": ('"GPIO42"', '"GPIO39"'),
                 "MPG_PIN_B": ('"GPIO41"', '"GPIO40"'),
+                "MPG_PIN_MULTIPLIER_X10": ('"GPA7"', '"GPB3"'),
                 "MPG_TOUCH_ENABLED": ("false", "true")}
     # These safe, repo-controlled defaults are authoritative during deployment
     # even when the device has stale values from an earlier deployment.
@@ -330,9 +331,8 @@ def runtime_write_order(files):
     return sorted(files, key=lambda relative: (relative == "code.py", relative))
 
 
-def dependency_problems(settings, root=ROOT, target=None):
+def dependency_candidates(settings):
     profile = literal_value(settings.get("MPG_DISPLAY_PROFILE", '""'))
-    problems = []
     display_enabled = literal_value(
         settings.get("MPG_DISPLAY_ENABLED", "false")).lower() == "true"
     modules = list(PROFILE_DEPENDENCIES.get(profile, ())) if display_enabled else []
@@ -345,6 +345,13 @@ def dependency_problems(settings, root=ROOT, target=None):
                       "lib/{}/__init__.py".format(module),
                       "lib/{}/__init__.mpy".format(module),
                       "lib/{}/bitmap_font.mpy".format(module))
+        yield module, candidates
+
+
+def dependency_problems(settings, root=ROOT, target=None):
+    profile = literal_value(settings.get("MPG_DISPLAY_PROFILE", '""'))
+    problems = []
+    for module, candidates in dependency_candidates(settings):
         bases = [Path(root)] if root is not None else []
         if target:
             bases.append(Path(target))

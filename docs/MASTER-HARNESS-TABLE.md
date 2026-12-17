@@ -307,7 +307,7 @@ MAIN-CABLE
 WIRE             SIGNAL       MCP23017
 -——————————————————————————
 Gray             x1           GPA6
-Gray/Black       x10          GPA7
+Gray/Black       x10          GPB3
 Orange           x100         GPB0
 Orange/Black     COM          Common GND
 
@@ -317,7 +317,7 @@ Intended active-low topology:
                      MCP internal pull-up
                            |
                            |
-GPA6 / GPA7 / GPB0 ———+
+GPA6 / GPB3 / GPB0 ———+
                            |
                      selector contact
                            |
@@ -412,12 +412,12 @@ GPA3             Axis 4 / A                       MAIN Brown/Black
 GPA4             Axis 5 / B                       MAIN Pink
 GPA5             Axis 6 / C                       MAIN Pink/Black
 GPA6             Multiplier x1                    MAIN Gray
-GPA7             Multiplier x10                   MAIN Gray/Black
+GPA7             Reserved                         Future
 
 GPB0             Multiplier x100                  MAIN Orange
 GPB1             Remote E-stop observe            MAIN Blue
 GPB2             SELECT / momentary               LOCAL Orange/Black button
-GPB3             Reserved — BACK                  Future
+GPB3             Multiplier x10                   MAIN Gray/Black
 GPB4             Reserved — FN                    Future
 GPB5             Reserved — CANCEL                Future
 GPB6             Hold-to-run                      Same LOCAL button signal as GPB2; not connected
@@ -676,12 +676,12 @@ GPA3      Axis 4 / A
 GPA4      Axis 5 / B
 GPA5      Axis 6 / C
 GPA6      Multiplier x1
-GPA7      Multiplier x10
+GPA7      Reserved
 
 GPB0      Multiplier x100
 GPB1      Remote E-stop observe
 GPB2      Existing momentary SELECT button signal
-GPB3      Reserved BACK
+GPB3      Multiplier x10
 GPB4      Reserved FN
 GPB5      Reserved CANCEL
 GPB6      Hold-to-run input from the same physical momentary button as GPB2
@@ -721,13 +721,13 @@ MPG_PIN_AXIS_5             GPA4
 MPG_PIN_AXIS_6             GPA5
 
 MPG_PIN_MULTIPLIER_X1      GPA6
-MPG_PIN_MULTIPLIER_X10     GPA7
+MPG_PIN_MULTIPLIER_X10     GPB3
 MPG_PIN_MULTIPLIER_X100    GPB0
 
 MPG_PIN_ESTOP_OBSERVE      GPB1
 MPG_PIN_BUTTON_SELECT      GPB2
 
-MPG_PIN_BUTTON_BACK        GPB3     RESERVED
+MPG_PIN_BUTTON_BACK        -        RESERVED
 MPG_PIN_BUTTON_FN          GPB4     RESERVED
 MPG_PIN_BUTTON_CANCEL      GPB5     RESERVED
 MPG_PIN_DEADMAN            GPB6     Same physical button as SELECT; not connected
@@ -764,13 +764,13 @@ LOGICAL ALLOCATION COMPLETE:
 [ALLOCATED] Axis 6 -> GPA5
 
 [ALLOCATED] x1   -> GPA6
-[ALLOCATED] x10  -> GPA7
+[ALLOCATED] x10  -> GPB3
 [ALLOCATED] x100 -> GPB0
 
 [ALLOCATED] Remote E-stop -> GPB1
 [ALLOCATED] Local momentary SELECT -> GPB2; same contact also drives GPB6
 
-[RESERVED] BACK -> GPB3
+[RESERVED] BACK -> unassigned
 [RESERVED] FN -> GPB4
 [RESERVED] CANCEL -> GPB5
 [PLANNED, NOT CONNECTED] HOLD-TO-RUN input <- same button as SELECT on GPB2

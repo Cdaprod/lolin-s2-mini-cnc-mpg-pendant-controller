@@ -15,6 +15,7 @@ from src.input.buttons import DebouncedButton
 from src.input.manager import InputManager, NullInputAdapter, SyntheticInputAdapter
 from src.network import MockWiFiService
 from src.state import PendantState
+from src.safety.state_machine import SafetyError
 from src.storage.circuitpython_sd import mount_from_config
 from src.storage.sdcard import SDStorage
 from src.transport.mock import MockTransport
@@ -285,8 +286,8 @@ class PhysicalInputTests(unittest.TestCase):
                     ("Y", "Y", "OPERATIONAL"),
                     ("Z", "Z", "OPERATIONAL"),
                     ("4", "A", "OPERATIONAL"),
-                    ("5", None, "CONFIGURATION"),
-                    ("6", None, "PREVIEW"))
+                    ("5", "B", "OPERATIONAL"),
+                    ("6", "C", "OPERATIONAL"))
         for physical, logical, page in expected:
             adapter.set(axes=(physical,), multipliers=("X1",))
             manager.poll(1)
@@ -373,7 +374,8 @@ class ApplicationInputPipelineTests(unittest.TestCase):
             app.poll()
             self.assertEqual(network.poll_count, 1)
 
-    def make_app(self, root, adapter=None):
+    def make_app(self, root, adapter=None, axis_map=None,
+                 selector_settle=None, selector_invalid_grace=None):
         jobs = os.path.join(root, "jobs")
         macros = os.path.join(root, "macros")
         os.mkdir(jobs)
@@ -381,12 +383,19 @@ class ApplicationInputPipelineTests(unittest.TestCase):
         clock = MutableClock()
         adapter = SyntheticInputAdapter() if adapter is None else adapter
         transport = MockTransport()
+        config = {"controller_mode": "mock", "jobs_path": jobs,
+                  "macros_path": macros, "status_interval": 100,
+                  "base_increment": 0.001, "jog_feed": 500,
+                  "mpg_counts_per_detent": 4, "button_debounce": 0.01,
+                  "button_long_press": 0.2}
+        if axis_map is not None:
+            config["axis_map"] = axis_map
+        if selector_settle is not None:
+            config["selector_settle"] = selector_settle
+        if selector_invalid_grace is not None:
+            config["selector_invalid_grace"] = selector_invalid_grace
         app = PendantApplication.from_config(
-            {"controller_mode": "mock", "jobs_path": jobs,
-             "macros_path": macros, "status_interval": 100,
-             "base_increment": 0.001, "jog_feed": 500,
-             "mpg_counts_per_detent": 4, "button_debounce": 0.01,
-             "button_long_press": 0.2},
+            config,
             transport=transport, display=ConsoleDisplay(lambda value: None),
             network_service=MockWiFiService([("Lab", -20)]),
             input_adapter=adapter, clock=clock,
@@ -636,7 +645,8 @@ class ApplicationInputPipelineTests(unittest.TestCase):
 
     def test_config_and_preview_wheels_are_non_motion(self):
         with tempfile.TemporaryDirectory() as root:
-            app, adapter, _ = self.make_app(root)
+            app, adapter, _ = self.make_app(root, axis_map={
+                "4": "FILES", "5": "CONFIG", "6": "PREVIEW"})
             baseline = sum(b"$J=" in data for data in app.transport.writes)
 
             adapter.set(axes=("5",), multipliers=("X1",), deadman=True,
@@ -663,9 +673,58 @@ class ApplicationInputPipelineTests(unittest.TestCase):
             self.assertEqual(
                 sum(b"$J=" in data for data in app.transport.writes), baseline)
 
+    def test_timed_page_mapping_retains_physical_abc_and_inhibits_motion(self):
+        with tempfile.TemporaryDirectory() as root:
+            app, adapter, clock = self.make_app(
+                root, axis_map={
+                    "4": "FILES", "5": "CONFIG", "6": "PREVIEW"},
+                selector_settle=0.05, selector_invalid_grace=0.20)
+            clock.advance(0.06)
+            app.poll()
+            self.assertEqual(app.ui.view_model()["axis_selector"], "X")
+            for contact, physical_label, function, page in (
+                    ("4", "A", "FILES", "EXPLORER"),
+                    ("5", "B", "CONFIG", "CONFIGURATION"),
+                    ("6", "C", "PREVIEW", "PREVIEW")):
+                prior_label = app.ui.view_model()["axis_selector"]
+                adapter.set(axes=(contact,), multipliers=("X10",),
+                            deadman=True, mpg_delta=4)
+                clock.advance(0.01)
+                app.poll()
+                transitional = app.ui.view_model()
+                self.assertEqual(transitional["axis_selector"], prior_label)
+                self.assertEqual(transitional["raw_axis_contacts"], (contact,))
+                self.assertFalse(transitional["selectors_valid"])
+                self.assertFalse(transitional["motion_available"])
+                self.assertFalse(any(
+                    item[1] == "jog" for item in app.controller.queue))
+                adapter.set(mpg_delta=0)
+                clock.advance(0.06)
+                app.poll()
+                model = app.ui.view_model()
+                self.assertEqual(app.ui.current_screen, page)
+                self.assertEqual(model["axis_selector"], physical_label)
+                self.assertEqual(model["physical_selector_label"],
+                                 physical_label)
+                self.assertEqual(model["physical_selector"], contact)
+                self.assertEqual(model["raw_axis_contacts"], (contact,))
+                self.assertEqual(model["selector_function"], function)
+                self.assertTrue(model["selectors_valid"])
+                self.assertIsNone(model["motion_axis"])
+                self.assertFalse(model["motion_available"])
+                with self.assertRaises(SafetyError):
+                    app.safety.require_jog()
+            app.ui.enter("INPUT_INFO")
+            details = dict(app.ui.view_model()["details"])
+            self.assertEqual(details["Selector"], "C")
+            self.assertEqual(details["Axis"], "PAGE")
+            self.assertEqual(details["Raw axis contacts"], "6")
+            self.assertEqual(details["Configured function"], "PREVIEW")
+
     def test_returning_to_xyz_restores_motion_only_after_safe_transition(self):
         with tempfile.TemporaryDirectory() as root:
-            app, adapter, _ = self.make_app(root)
+            app, adapter, _ = self.make_app(root, axis_map={
+                "4": "FILES", "5": "CONFIG", "6": "PREVIEW"})
             adapter.set(axes=("5",), multipliers=("X1",), deadman=True,
                         mpg_delta=4)
             app.poll()

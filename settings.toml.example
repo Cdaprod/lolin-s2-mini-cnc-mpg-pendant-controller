@@ -10,6 +10,9 @@ MPG_DISPLAY_PROFILE="seeed_round_240"
 
 CIRCUITPY_WIFI_SSID=""
 CIRCUITPY_WIFI_PASSWORD=""
+# Opt in locally with a strong password; never commit actual credentials.
+# CIRCUITPY_WEB_API_PASSWORD=""
+# CIRCUITPY_WEB_API_PORT=80
 
 # DHCP/mDNS-friendly hostname. Keep it lowercase and avoid spaces.
 MPG_HOSTNAME="cdaprod-cnc-pendant"
@@ -64,9 +67,19 @@ MPG_DIRECTION="1"
 MPG_AXIS_MAP_X="AXIS_X"
 MPG_AXIS_MAP_Y="AXIS_Y"
 MPG_AXIS_MAP_Z="AXIS_Z"
+# Manufacturer detents A/B/C are MCP contacts 4/5/6. Default: six
+# motion-axis selections. Choose pages per position by overriding any of
+# these values with FILES (Explorer), CONFIG, or PREVIEW. A page selection
+# never authorizes jogging; motion safety continues to use selected_axis.
+# Example page-only A/B/C configuration:
+# MPG_AXIS_MAP_4="FILES"
+# MPG_AXIS_MAP_5="CONFIG"
+# MPG_AXIS_MAP_6="PREVIEW"
 MPG_AXIS_MAP_4="AXIS_A"
-MPG_AXIS_MAP_5="CONFIG"
-MPG_AXIS_MAP_6="PREVIEW"
+MPG_AXIS_MAP_5="AXIS_B"
+MPG_AXIS_MAP_6="AXIS_C"
+# The physical 4/5/6 contacts are wired to GPA3/GPA4/GPA5 regardless of
+# whether their configured functions are axes or pages.
 MPG_PIN_AXIS_X="GPA0"
 MPG_PIN_AXIS_Y="GPA1"
 MPG_PIN_AXIS_Z="GPA2"
@@ -74,12 +87,12 @@ MPG_PIN_AXIS_4="GPA3"
 MPG_PIN_AXIS_5="GPA4"
 MPG_PIN_AXIS_6="GPA5"
 MPG_PIN_MULTIPLIER_X1="GPA6"
-MPG_PIN_MULTIPLIER_X10="GPA7"
+MPG_PIN_MULTIPLIER_X10="GPB3"
 MPG_PIN_MULTIPLIER_X100="GPB0"
 # LOCAL Orange/Black contact; LOCAL Pink/Black returns to common. These are
 # not the MAIN cable conductors with the same colors.
 MPG_PIN_BUTTON_SELECT="GPB2"
-# GPB3..GPB5 are reserved in the canonical harness and remain unassigned.
+# GPA7 and GPB4..GPB5 are reserved in the canonical harness and remain unassigned.
 MPG_PIN_BUTTON_BACK=""
 MPG_PIN_BUTTON_FN=""
 MPG_PIN_BUTTON_CANCEL=""
@@ -92,6 +105,10 @@ MPG_ESTOP_ACTIVE_LOW="true"
 # control. Keep inputs disabled until connected and verified.
 MPG_PIN_DEADMAN="GPB6"
 MPG_DEADMAN_ACTIVE_LOW="true"
+# Independent axis/multiplier settling (seconds). Raw changes inhibit jogging
+# immediately; invalid readings affect the HUD only after the grace window.
+MPG_SELECTOR_SETTLE="0.05"
+MPG_SELECTOR_INVALID_GRACE="0.20"
 MPG_BUTTON_DEBOUNCE="0.03"
 MPG_BUTTON_LONG_PRESS="0.8"
 

@@ -36,7 +36,7 @@ BOARD_PROFILES = {
         "mpg_a_pin": "GPIO39", "mpg_b_pin": "GPIO40",
         "axis_pins": {"X": "GPA0", "Y": "GPA1", "Z": "GPA2",
                       "4": "GPA3", "5": "GPA4", "6": "GPA5"},
-        "multiplier_pins": {"X1": "GPA6", "X10": "GPA7",
+        "multiplier_pins": {"X1": "GPA6", "X10": "GPB3",
                             "X100": "GPB0"},
         # User-confirmed wiring intent: the existing momentary SELECT contact
         # is wired to both GPB2 (UI SELECT) and GPB6 (hold-to-run). These are

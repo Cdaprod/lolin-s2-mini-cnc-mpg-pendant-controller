@@ -2,15 +2,24 @@
 
 DEFAULT_AXIS_MAP = {
     "X": "AXIS_X", "Y": "AXIS_Y", "Z": "AXIS_Z",
-    # The manufacturer's selector position 4 is the machine's fourth axis.
-    # Menus remain available through the touchscreen and momentary controls.
-    "4": "AXIS_A", "5": "CONFIG", "6": "PREVIEW",
+    # Physical A/B/C detents default to axes; menus are opt-in via
+    # MPG_AXIS_MAP_4/5/6 = FILES/CONFIG/PREVIEW in settings.toml.
+    "4": "AXIS_A", "5": "AXIS_B", "6": "AXIS_C",
 }
 MOTION_AXES = ("X", "Y", "Z", "A", "B", "C")
 PAGE_FOR_FUNCTION = {
     "FILES": "EXPLORER", "CONFIG": "CONFIGURATION", "PREVIEW": "PREVIEW",
 }
 MULTIPLIERS = {"X1": 1, "X10": 10, "X100": 100}
+
+# The MCP23017 contact identifiers are not logical motion axes or UI pages.
+PHYSICAL_AXIS_LABELS = {"4": "A", "5": "B", "6": "C"}
+
+
+def physical_axis_label(contact):
+    """Present the actual physical detent independently of its function."""
+    key = str(contact or "OFF").upper()
+    return PHYSICAL_AXIS_LABELS.get(key, key)
 
 
 class SelectorError(ValueError):
@@ -30,6 +39,7 @@ class SelectorModel:
             self.state.selected_physical_axis = "OFF"
             self.state.selected_axis = None
             self.state.selector_function = "OFF"
+            self.state.active_page = "OPERATIONAL"
             return "OFF"
         if name not in self.axis_map:
             raise SelectorError("invalid physical axis: " + name)
@@ -59,6 +69,11 @@ class SelectorModel:
         )
         return self.state.jog_increment
 
+    def invalidate_multiplier(self):
+        """A missing or multi-contact step must never retain the last increment."""
+        self.state.selected_multiplier = "INVALID"
+        self.state.jog_increment = 0.0
+
     def update_contacts(self, active_axes, active_multipliers):
         """Decode one-hot contacts; ambiguous states fail to OFF/error."""
         axes = list(active_axes)
@@ -67,6 +82,50 @@ class SelectorModel:
             self.select_axis("OFF")
             raise SelectorError("axis selector is not one-hot")
         if len(multipliers) != 1:
+            self.invalidate_multiplier()
             raise SelectorError("multiplier selector is not one-hot")
         self.select_axis(axes[0])
         self.select_multiplier(multipliers[0])
+
+class SettledContact:
+    """Independent nonblocking break-before-make selector filter.
+
+    Revocation happens on the first changed sample. Confirmation only occurs
+    after the input has remained stable; empty axis contacts require grace.
+    """
+
+    def __init__(self, settle=0.05, invalid_grace=0.2):
+        self.settle = max(0.0, float(settle))
+        self.invalid_grace = max(self.settle, float(invalid_grace))
+        self.reset()
+
+    def reset(self):
+        self.raw = None
+        self.since = None
+        self.value = None
+        self.ready = False
+        self.pending = False
+
+    def update(self, contacts, now, allowed, empty_value=None):
+        raw = tuple(contacts)
+        changed = raw != self.raw
+        if changed:
+            self.raw = raw
+            self.since = now
+            self.ready = False
+        if len(raw) == 1 and raw[0] in allowed:
+            candidate = raw[0]
+            period = self.settle
+        elif len(raw) == 0 and empty_value is not None:
+            candidate = empty_value
+            period = self.invalid_grace
+        else:
+            candidate = "INVALID"
+            period = self.invalid_grace
+        elapsed = max(0.0, now - self.since) if self.since is not None else 0.0
+        settled = elapsed >= period
+        self.pending = not settled
+        if settled:
+            self.value = candidate
+        self.ready = settled and candidate != "INVALID"
+        return changed, settled, self.value

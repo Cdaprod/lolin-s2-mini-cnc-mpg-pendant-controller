@@ -20,6 +20,7 @@ class PendantState:
         self.selected_axis = None
         self.selector_function = "OFF"
         self.selectors_valid = True
+        self.selector_transition_pending = False
         self.selector_error = None
         # None means no physical input backend is configured; it is not a
         # positive hardware-health claim. False means a configured read failed.
@@ -86,6 +87,12 @@ class PendantState:
         # produced a valid sample. Never present an unobserved input as CLEAR.
         self.estop_input_configured = False
         self.deadman_enabled = False
+        self.jog_rearm_required = False
+        self.raw_input_gpio = None
+        # Raw one-hot contacts are diagnostic data, never a motion grant.
+        # None means unknown/unreadable; () is a valid all-open sample.
+        self.raw_axis_contacts = None
+        self.raw_multiplier_contacts = None
         self.mpg_activity = 0
         self.mpg_activity_timestamp = None
         self.preview_wheel_steps = 0
@@ -115,6 +122,7 @@ class PendantState:
     def set_estop(self, active):
         self.estop_observed = bool(active)
         if active:
+            self.jog_rearm_required = True
             self.estop_latched = True
             self.machine_state = "estop"
             self.jog_active = False
@@ -124,6 +132,8 @@ class PendantState:
         if self.estop_observed:
             raise RuntimeError("cannot recover while E-stop contact is active")
         self.estop_latched = False
+        # A held deadman must be released before motion can be reauthorized.
+        self.jog_rearm_required = bool(self.deadman_enabled)
         self.machine_state = "connecting"
 
     def update_derived_positions(self):

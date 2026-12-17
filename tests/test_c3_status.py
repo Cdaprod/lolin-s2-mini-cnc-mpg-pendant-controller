@@ -3,6 +3,7 @@ import sys
 import types
 import unittest
 from unittest.mock import patch
+from types import SimpleNamespace
 
 from src.controller.c3_status import C3StatusController
 from src.state import PendantState
@@ -20,9 +21,13 @@ class Esp:
         self.incoming = []
         self.sent = []
 
-    def add_peer(self, mac):
-        if mac not in self.peers:
-            self.peers.append(mac)
+    def register_peer(self, mac):
+        for peer in self.peers:
+            if peer.mac == mac:
+                return peer
+        peer = SimpleNamespace(mac=bytes(mac))
+        self.peers.append(peer)
+        return peer
 
     def read(self):
         return self.incoming.pop(0) if self.incoming else None

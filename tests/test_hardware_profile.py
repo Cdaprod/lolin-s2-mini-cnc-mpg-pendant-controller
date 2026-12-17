@@ -162,6 +162,8 @@ class HardwareProfileTests(unittest.TestCase):
         self.assertEqual(config["mpg_b_pin"], "GPIO40")
         self.assertEqual(config["axis_pins"]["X"], "GPA0")
         self.assertEqual(config["multiplier_pins"]["X100"], "GPB0")
+        self.assertEqual(config["multiplier_pins"]["X10"], "GPB3")
+        self.assertFalse(config["button_pins"]["BACK"])
         self.assertEqual(config["estop_observe_pin"], "GPB1")
         self.assertEqual(config["button_pins"]["SELECT"], "GPB2")
         self.assertEqual(config["button_pins"]["BACK"], "")

@@ -3,7 +3,8 @@ import unittest
 from src.input.buttons import ButtonMapper
 from src.input.mpg import MPGDecoder
 from src.input.manager import InputManager, NullInputAdapter, SyntheticInputAdapter
-from src.input.selectors import SelectorError, SelectorModel
+from src.input.selectors import (SelectorError, SelectorModel,
+                                 physical_axis_label)
 from src.state import PendantState
 from src.input.touch import TouchInput
 from src.display.ui import ROTATE_CW, SELECT, TouchEvent
@@ -36,14 +37,22 @@ class MPGTests(unittest.TestCase):
     def test_selector_change_discards_encoder_delta_from_same_poll(self):
         state = PendantState()
         adapter = SyntheticInputAdapter()
-        manager = InputManager(state, adapter, counts_per_detent=4)
+        manager = InputManager(state, adapter, counts_per_detent=4,
+                               selector_settle=0.05,
+                               selector_invalid_grace=0.2)
         adapter.set(axes=("X",), multipliers=("X1",), mpg_delta=0)
         manager.poll(0)
 
         adapter.set(axes=("4",), multipliers=("X10",), deadman=True,
                     mpg_delta=4)
-        result = manager.poll(1)
+        transition = manager.poll(1)
+        self.assertTrue(transition.selector_raw_changed)
+        self.assertFalse(state.selectors_valid)
+        self.assertEqual(transition.events, [])
+        # A candidate must remain stable before the new axis/step is adopted.
+        result = manager.poll(1.06)
 
+        self.assertTrue(state.selectors_valid)
         self.assertEqual(state.selected_axis, "A")
         self.assertEqual(state.jog_increment, 0.01)
         self.assertEqual(result.events, [])
@@ -209,18 +218,29 @@ class SelectorTests(unittest.TestCase):
         self.assertEqual(self.state.selected_axis, "A")
         self.assertEqual(self.state.active_page, "OPERATIONAL")
 
-    def test_five_and_six_selector_positions_remain_safe_pages(self):
-        self.assertEqual(self.selectors.select_axis("5"), "CONFIG")
-        self.assertEqual(self.state.active_page, "CONFIGURATION")
-        self.assertEqual(self.selectors.select_axis("6"), "PREVIEW")
-        self.assertEqual(self.state.active_page, "PREVIEW")
-
-    def test_six_axis_profile_can_restore_abc_without_rewiring(self):
-        selectors = SelectorModel(
-            self.state, {"4": "AXIS_A", "5": "AXIS_B", "6": "AXIS_C"})
-        for physical, logical in (("4", "A"), ("5", "B"), ("6", "C")):
-            self.assertEqual(selectors.select_axis(physical), "AXIS_" + logical)
+    def test_six_axis_defaults_cover_all_physical_detents(self):
+        for physical, logical in (("X", "X"), ("Y", "Y"), ("Z", "Z"),
+                                  ("4", "A"), ("5", "B"), ("6", "C")):
+            self.assertEqual(self.selectors.select_axis(physical),
+                             "AXIS_" + logical)
             self.assertEqual(self.state.selected_axis, logical)
+            self.assertEqual(self.state.active_page, "OPERATIONAL")
+            self.assertEqual(physical_axis_label(physical), logical)
+
+    def test_pages_are_opt_in_per_physical_detent(self):
+        selectors = SelectorModel(self.state, {
+            "4": "FILES", "5": "CONFIG", "6": "PREVIEW"})
+        for physical, function, page in (
+                ("4", "FILES", "EXPLORER"),
+                ("5", "CONFIG", "CONFIGURATION"),
+                ("6", "PREVIEW", "PREVIEW")):
+            self.assertEqual(selectors.select_axis(physical), function)
+            self.assertEqual(self.state.selected_physical_axis, physical)
+            self.assertEqual(self.state.selector_function, function)
+            self.assertIsNone(self.state.selected_axis)
+            self.assertEqual(self.state.active_page, page)
+            self.assertEqual(physical_axis_label(physical),
+                             {"4": "A", "5": "B", "6": "C"}[physical])
 
     def test_multiplier_uses_ratio(self):
         self.assertAlmostEqual(self.selectors.select_multiplier("X1"), 0.001)

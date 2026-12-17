@@ -43,6 +43,12 @@ class ActionSafetyTests(unittest.TestCase):
             self.actions.jog(1)
         self.state.clear_estop_latch()
         self.state.machine_state = "idle"
+        with self.assertRaisesRegex(SafetyError, "rearm"):
+            self.actions.jog(1)
+        # Explicit jog-hold release is required before re-press and motion.
+        self.state.deadman_enabled = False
+        self.state.jog_rearm_required = False
+        self.state.deadman_enabled = True
         self.assertTrue(self.actions.jog(1))
 
     def test_unknown_input_backend_cannot_authorize_jog(self):
