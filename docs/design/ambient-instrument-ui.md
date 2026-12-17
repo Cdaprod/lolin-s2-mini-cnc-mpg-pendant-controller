@@ -127,3 +127,9 @@ Reconstruction of IMG_1127.jpeg. Directional bevel, recessed perimeter, ambient 
 ![Operational states](references/operational-state-reference.svg)
 
 Reconstruction of IMG_1128.jpeg. READY is not an independent authorization signal; OFF, INHIBITED and E-STOP must reflect authoritative state. Red safety overlay takes immediate precedence. Original JPEG binaries are not yet committed.
+
+## Existing visual CI — authoritative implementation sequence
+
+The existing .github/workflows/round-ui-visuals.yml invokes tools/generate_hud_bezels.py and tools/render_round_ui.py and uploads round-ui-snapshots (30 days). Reuse this pipeline; do not create a second renderer. Existing round-ui-tests.yml remains the regression gate. The Pillow renderer is a host approximation, not a device capture. Share runtime geometry, assets and composition definitions progressively.
+
+Move visual review to the beginning of implementation: establish baseline publication, then add fixtures with every materials, components, Home, Explorer, Configuration, Preview, safety and optimization commit. Preserve legacy themes and existing snapshots. Extend artifact collection to GIFs and provenance manifest. Existing physical-pages-themed.png and contact sheets provide baseline review. The missing capability is trusted revision-bound inline PR publication, not rendering or artifact upload. The hardware preview publication workflow is a separate precedent, not a UI dependency. Final qualification consolidates evidence rather than introducing visual CI for the first time.
