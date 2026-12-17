@@ -120,6 +120,8 @@ def load_config():
         "estop_active_low": _get_bool("MPG_ESTOP_ACTIVE_LOW", True),
         "deadman_pin": _get("MPG_PIN_DEADMAN", ""),
         "deadman_active_low": _get_bool("MPG_DEADMAN_ACTIVE_LOW", True),
+        "selector_settle": _get_float("MPG_SELECTOR_SETTLE", 0.05),
+        "selector_invalid_grace": _get_float("MPG_SELECTOR_INVALID_GRACE", 0.2),
         "button_debounce": _get_float("MPG_BUTTON_DEBOUNCE", 0.03),
         "button_long_press": _get_float("MPG_BUTTON_LONG_PRESS", 0.8),
         "display_enabled": _get_bool("MPG_DISPLAY_ENABLED"),
