@@ -5,7 +5,7 @@ from src.display.ui import (
 )
 from .buttons import DebouncedButton
 from .mpg import MPGDecoder
-from .selectors import SelectorError, SelectorModel
+from .selectors import SelectorError, SelectorModel, SettledContact
 
 BUTTON_EVENTS = {
     "SELECT": (SELECT, SIDE_HOLD),
@@ -47,7 +47,7 @@ class InputPollResult:
                  selector_direction=0, multiplier_direction=0,
                  button_states=None, selectors_valid_changed=False,
                  encoder_overrun=False, encoder_overrun_delta=0,
-                 input_valid_changed=False):
+                 input_valid_changed=False, selector_raw_changed=False):
         self.events = events
         self.estop = estop
         self.estop_changed = estop_changed
@@ -62,6 +62,7 @@ class InputPollResult:
         self.encoder_overrun = bool(encoder_overrun)
         self.encoder_overrun_delta = int(encoder_overrun_delta)
         self.input_valid_changed = bool(input_valid_changed)
+        self.selector_raw_changed = bool(selector_raw_changed)
 
 
 class InputManager:
@@ -71,11 +72,14 @@ class InputManager:
     MAX_ENCODER_DETENTS_PER_POLL = 4
 
     def __init__(self, state, adapter=None, counts_per_detent=4, direction=1,
-                 debounce=0.03, long_press=0.8, axis_map=None):
+                 debounce=0.03, long_press=0.8, axis_map=None,
+                 selector_settle=0.05, selector_invalid_grace=0.2):
         self.state = state
         self.adapter = adapter or NullInputAdapter()
         self.decoder = MPGDecoder(counts_per_detent, direction)
         self.selectors = SelectorModel(state, axis_map)
+        self.axis_filter = SettledContact(selector_settle, selector_invalid_grace)
+        self.multiplier_filter = SettledContact(selector_settle, selector_invalid_grace)
         self.buttons = dict((name, DebouncedButton(debounce, long_press))
                             for name in BUTTON_EVENTS)
         self.events = []
@@ -114,67 +118,62 @@ class InputManager:
             return
         self.events.append(event)
 
-    def _update_selectors(self, sample):
+    def _update_selectors(self, sample, now):
         if not getattr(self.adapter, "configured", True):
-            return
+            return False
         axes = sample.axes
+        multipliers = sample.multipliers
+        self.last_axes = axes
+        self.last_multipliers = multipliers
+        previous_error = self.state.selector_error
         if not sample.valid:
-            self.last_axes = axes
-            self.last_multipliers = sample.multipliers
-            if self.state.selected_physical_axis != "OFF":
-                self.selectors.select_axis("OFF")
-            reason = sample.valid_reason or "input_sample_unavailable"
+            # A failed MCP23017 snapshot is not contact bounce: fail closed.
+            self.axis_filter.reset()
+            self.multiplier_filter.reset()
+            self.selectors.select_axis("OFF")
             self.selectors.invalidate_multiplier()
+            reason = sample.valid_reason or "input_sample_unavailable"
             self.state.selectors_valid = False
+            self.state.selector_transition_pending = False
             self.state.selector_error = reason
             self.state.error = reason
-            return
-        multipliers = sample.multipliers
-        previous_selector_error = self.state.selector_error
-        valid = True
+            return True
+
+        axis_changed, axis_settled, axis_value = self.axis_filter.update(
+            axes, now, self.selectors.axis_map, "OFF")
+        mult_changed, mult_settled, mult_value = self.multiplier_filter.update(
+            multipliers, now, ("X1", "X10", "X100"))
+        raw_changed = axis_changed or mult_changed
+        # Keep the last visible selection, but revoke motion immediately.
+        self.state.selector_transition_pending = not (
+            axis_settled and mult_settled)
+        valid = self.axis_filter.ready and self.multiplier_filter.ready
         error = None
-        axes_changed = axes != self.last_axes
-        self.last_axes = axes
-        if len(axes) == 0:
-            if axes_changed:
+        if axis_settled:
+            if axis_value == "INVALID":
                 self.selectors.select_axis("OFF")
-        elif len(axes) == 1:
-            if axes[0] not in self.selectors.axis_map:
-                if axes_changed:
-                    self.selectors.select_axis("OFF")
-                valid = False
-                error = "axis selector value is invalid"
-            elif axes_changed:
+                error = ("axis selector is not one-hot" if len(axes) != 1
+                         else "axis selector value is invalid")
+            elif self.state.selected_physical_axis != axis_value:
                 try:
-                    self.selectors.select_axis(axes[0])
+                    self.selectors.select_axis(axis_value)
                 except SelectorError:
                     self.selectors.select_axis("OFF")
                     valid = False
                     error = "axis selector value is invalid"
-        else:
-            if axes_changed:
-                self.selectors.select_axis("OFF")
-            valid = False
-            error = "axis selector is not one-hot"
-        self.last_multipliers = multipliers
-        if len(multipliers) == 1:
-            try:
-                self.selectors.select_multiplier(multipliers[0])
-            except SelectorError as exc:
+        if mult_settled:
+            if mult_value == "INVALID":
                 self.selectors.invalidate_multiplier()
-                valid = False
-                error = str(exc)
-        else:
-            self.selectors.invalidate_multiplier()
-            valid = False
-            error = "multiplier selector is not one-hot"
+                error = "multiplier selector is not one-hot"
+            elif self.state.selected_multiplier != mult_value:
+                self.selectors.select_multiplier(mult_value)
         self.state.selectors_valid = valid
         self.state.selector_error = error
         if error:
             self.state.error = error
-        elif (previous_selector_error is not None and
-              self.state.error == previous_selector_error):
+        elif previous_error is not None and self.state.error == previous_error:
             self.state.error = None
+        return raw_changed
 
     def poll(self, now):
         if (not getattr(self.adapter, "configured", True) and
@@ -210,7 +209,7 @@ class InputManager:
             sample.valid_reason if input_backend_configured and not sample.valid
             else None)
         input_valid_changed = previous_input_valid != self.state.input_valid
-        self._update_selectors(sample)
+        selector_raw_changed = self._update_selectors(sample, now)
         selector_changed = previous_physical_axis != self.state.selected_physical_axis
         multiplier_changed = previous_multiplier != self.state.selected_multiplier
         selectors_valid_changed = previous_selectors_valid != self.state.selectors_valid
@@ -219,7 +218,8 @@ class InputManager:
         activity = 0
         encoder_overrun = False
         encoder_overrun_delta = 0
-        if (selector_changed or multiplier_changed or selectors_valid_changed or
+        if (selector_raw_changed or selector_changed or multiplier_changed or
+                selectors_valid_changed or self.state.selector_transition_pending or
                 input_valid_changed or not sample.valid or
                 self._discard_next_encoder_sample):
             # A detent sampled with a selector transition has ambiguous
@@ -282,7 +282,9 @@ class InputManager:
                 button_events.append(BUTTON_EVENTS[name][1])
         # Gestures have priority over a saturated wheel batch. No wheel event
         # may cross a selector/step transition or share a poll with a click.
-        transition = (previous_physical_axis != self.state.selected_physical_axis or
+        transition = (selector_raw_changed or
+                      self.state.selector_transition_pending or
+                      previous_physical_axis != self.state.selected_physical_axis or
                       previous_multiplier != self.state.selected_multiplier)
         events = button_events + ([] if transition or button_events else self.events)
         if button_events:
@@ -304,7 +306,7 @@ class InputManager:
             selector_changed, multiplier_changed, activity,
             axis_direction, multiplier_direction, button_states,
             selectors_valid_changed, encoder_overrun, encoder_overrun_delta,
-            input_valid_changed
+            input_valid_changed, selector_raw_changed
         )
 
     @staticmethod
