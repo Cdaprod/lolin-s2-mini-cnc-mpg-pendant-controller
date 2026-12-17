@@ -61,6 +61,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: write
     concurrency:
       group: round-ui-publish-${{ github.event.pull_request.number }}
       cancel-in-progress: false
@@ -108,6 +109,17 @@ jobs:
             await github.rest.git.createRef({owner,repo,ref,sha:c.data.sha});
             const base = 'https://raw.githubusercontent.com/'+owner+'/'+repo+'/'+c.data.sha+'/';
             const run = 'https://github.com/'+owner+'/'+repo+'/actions/runs/'+context.runId;
+            const marker = '<!-- ambient-history:'+head+' -->';
+            const comments = await github.paginate(github.rest.issues.listComments,{owner,repo,issue_number:number,per_page:100});
+            if (!comments.some(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(marker))) {
+              const source = 'https://github.com/'+owner+'/'+repo+'/commit/'+head;
+              await github.rest.issues.createComment({owner,repo,issue_number:number,body:[
+                marker, '### Visual history — '+head.slice(0,7),
+                '[Source commit]('+source+') · [CI run]('+run+') · [Manifest]('+base+'manifest.json)',
+                'Rendered revision: `'+manifest.rendered_sha+'` (host approximation).',
+                '', '![physical-pages-themed.png]('+base+'physical-pages-themed.png)', ''
+              ].join('\n')});
+            }
             const latest = await getPR();
             if (latest.head.sha !== head || latest.state !== 'open') return;
             const body = latest.body || '';
