@@ -77,3 +77,46 @@ class SelectorModel:
             raise SelectorError("multiplier selector is not one-hot")
         self.select_axis(axes[0])
         self.select_multiplier(multipliers[0])
+
+class SettledContact:
+    """Independent nonblocking break-before-make selector filter.
+
+    Revocation happens on the first changed sample. Confirmation only occurs
+    after the input has remained stable; empty axis contacts require grace.
+    """
+
+    def __init__(self, settle=0.05, invalid_grace=0.2):
+        self.settle = max(0.0, float(settle))
+        self.invalid_grace = max(self.settle, float(invalid_grace))
+        self.reset()
+
+    def reset(self):
+        self.raw = None
+        self.since = None
+        self.value = None
+        self.ready = False
+        self.pending = False
+
+    def update(self, contacts, now, allowed, empty_value=None):
+        raw = tuple(contacts)
+        changed = raw != self.raw
+        if changed:
+            self.raw = raw
+            self.since = now
+            self.ready = False
+        if len(raw) == 1 and raw[0] in allowed:
+            candidate = raw[0]
+            period = self.settle
+        elif len(raw) == 0 and empty_value is not None:
+            candidate = empty_value
+            period = self.invalid_grace
+        else:
+            candidate = "INVALID"
+            period = self.invalid_grace
+        elapsed = max(0.0, now - self.since) if self.since is not None else 0.0
+        settled = elapsed >= period
+        self.pending = not settled
+        if settled:
+            self.value = candidate
+        self.ready = settled and candidate != "INVALID"
+        return changed, settled, self.value
