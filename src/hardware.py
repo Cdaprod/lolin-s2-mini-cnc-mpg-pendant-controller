@@ -44,6 +44,8 @@ def build_inputs(config, state, shared_i2c=None):
         config.get("button_debounce", 0.03),
         config.get("button_long_press", 0.8),
         config.get("axis_map"),
+        config.get("selector_settle", 0.05),
+        config.get("selector_invalid_grace", 0.2),
     )
 
 
