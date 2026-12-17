@@ -4,7 +4,7 @@ import unittest
 from src.controller.actions import ActionDispatcher
 from src.controller.grbl import GRBLController
 from src.input.manager import InputManager, SyntheticInputAdapter
-from src.input.selectors import SelectorModel
+from src.input.selectors import SelectorModel, physical_axis_label
 from src.safety.state_machine import SafetyError, SafetyStateMachine
 from src.state import PendantState
 from src.transport.mock import MockTransport
@@ -66,6 +66,7 @@ class SelectorSettlingTests(unittest.TestCase):
         self.assertFalse(self.state.selectors_valid)
         self.manager.poll(1.21)
         self.assertEqual(self.state.selected_physical_axis, "OFF")
+        self.assertEqual(self.state.raw_axis_contacts, ())
         self.assertIsNone(self.state.selected_axis)
         self.assertTrue(self.state.selectors_valid)
 
@@ -95,6 +96,66 @@ class SelectorSettlingTests(unittest.TestCase):
         self.manager.poll(1.09)
         self.assertTrue(self.state.selectors_valid)
         self.assertEqual(self.state.selected_axis, "Y")
+
+    def test_all_six_detents_survive_timed_filter(self):
+        # The fixture boots at X. Check each remaining one-hot detent and
+        # require a separate stable sample before adopting its motion axis.
+        self.assertEqual(self.state.raw_axis_contacts, ("X",))
+        self.assertEqual(self.state.selected_axis, "X")
+        for index, (contact, axis) in enumerate((
+                ("Y", "Y"), ("Z", "Z"), ("4", "A"),
+                ("5", "B"), ("6", "C")):
+            now = 1.0 + index
+            previous_axis = self.state.selected_axis
+            self.adapter.set(axes=(contact,), mpg_delta=4)
+            changed = self.manager.poll(now)
+            self.assertTrue(changed.selector_raw_changed)
+            self.assertFalse(self.state.selectors_valid)
+            self.assertEqual(self.state.selected_axis, previous_axis)
+            self.assertEqual(self.state.raw_axis_contacts, (contact,))
+            self.assertEqual(changed.events, [])
+            self.assertEqual(self.manager.hardware_accumulator, 0)
+            settled = self.manager.poll(now + 0.06)
+            self.assertFalse(settled.selector_raw_changed)
+            self.assertTrue(self.state.selectors_valid)
+            self.assertEqual(self.state.selected_physical_axis, contact)
+            self.assertEqual(self.state.selected_axis, axis)
+            self.assertEqual(self.state.selector_function, "AXIS_" + axis)
+            self.assertEqual(self.state.active_page, "OPERATIONAL")
+            self.assertEqual(physical_axis_label(contact), axis)
+
+    def test_page_mapped_c_remains_physical_c_not_off(self):
+        state = PendantState()
+        adapter = SyntheticInputAdapter()
+        manager = InputManager(
+            state, adapter, axis_map={
+                "4": "FILES", "5": "CONFIG", "6": "PREVIEW"},
+            selector_settle=0.05, selector_invalid_grace=0.20)
+        adapter.set(axes=("X",), multipliers=("X1",), mpg_delta=0)
+        manager.poll(0)
+        manager.poll(0.06)
+        adapter.set(axes=("6",), mpg_delta=4)
+        first = manager.poll(1.0)
+        self.assertTrue(first.selector_raw_changed)
+        self.assertFalse(state.selectors_valid)
+        self.assertEqual(state.selected_axis, "X")
+        self.assertEqual(state.raw_axis_contacts, ("6",))
+        self.assertEqual(first.events, [])
+        manager.poll(1.06)
+        self.assertTrue(state.selectors_valid)
+        self.assertEqual(state.selected_physical_axis, "6")
+        self.assertEqual(physical_axis_label(state.selected_physical_axis),
+                         "C")
+        self.assertEqual(state.selector_function, "PREVIEW")
+        self.assertEqual(state.active_page, "PREVIEW")
+        self.assertIsNone(state.selected_axis)
+
+    def test_sixth_contact_pin_assignment_is_gpa5(self):
+        from src.hardware_profiles import BOARD_PROFILES, XIAO_ESP32S3
+        pins = BOARD_PROFILES[XIAO_ESP32S3]["axis_pins"]
+        self.assertEqual(
+            [pins[key] for key in ("4", "5", "6")],
+            ["GPA3", "GPA4", "GPA5"])
 
     def test_multiple_contacts_persistently_invalid(self):
         self.adapter.set(axes=("X", "Y"))
