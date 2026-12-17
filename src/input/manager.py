@@ -1,14 +1,14 @@
 """Cooperative physical-control polling and normalized UI event generation."""
 
 from src.display.ui import (
-    BACK, CANCEL, FN, LONG_FN, LONG_SELECT, ROTATE_CCW, ROTATE_CW, SELECT,
+    BACK, CANCEL, FN, LONG_FN, ROTATE_CCW, ROTATE_CW, SELECT, SIDE_HOLD,
 )
 from .buttons import DebouncedButton
 from .mpg import MPGDecoder
 from .selectors import SelectorError, SelectorModel
 
 BUTTON_EVENTS = {
-    "SELECT": (SELECT, LONG_SELECT),
+    "SELECT": (SELECT, SIDE_HOLD),
     "BACK": (BACK, None),
     "FN": (FN, LONG_FN),
     "CANCEL": (CANCEL, None),
@@ -20,7 +20,7 @@ class InputSnapshot:
 
     def __init__(self, mpg_a=False, mpg_b=False, axes=None, multipliers=None,
                  buttons=None, estop=False, deadman=False, mpg_delta=None,
-                 valid=True, valid_reason=None):
+                 valid=True, valid_reason=None, raw_gpio=None):
         self.mpg_a = bool(mpg_a)
         self.mpg_b = bool(mpg_b)
         self.axes = tuple(axes or ())
@@ -31,6 +31,7 @@ class InputSnapshot:
         self.mpg_delta = mpg_delta
         self.valid = bool(valid)
         self.valid_reason = valid_reason
+        self.raw_gpio = raw_gpio
 
 
 class NullInputAdapter:
@@ -99,6 +100,12 @@ class InputManager:
         self.hardware_accumulator = 0
         self._discard_next_encoder_sample = True
 
+    def clear_wheel_pending(self):
+        """Drop partial quadrature and rotary counts on a context transition."""
+        self.decoder.reset()
+        self.hardware_accumulator = 0
+        self.events = []
+
     def _emit(self, event):
         if event is None:
             return
@@ -117,6 +124,7 @@ class InputManager:
             if self.state.selected_physical_axis != "OFF":
                 self.selectors.select_axis("OFF")
             reason = sample.valid_reason or "input_sample_unavailable"
+            self.selectors.invalidate_multiplier()
             self.state.selectors_valid = False
             self.state.selector_error = reason
             self.state.error = reason
@@ -153,9 +161,11 @@ class InputManager:
             try:
                 self.selectors.select_multiplier(multipliers[0])
             except SelectorError as exc:
+                self.selectors.invalidate_multiplier()
                 valid = False
                 error = str(exc)
         else:
+            self.selectors.invalidate_multiplier()
             valid = False
             error = "multiplier selector is not one-hot"
         self.state.selectors_valid = valid
@@ -176,6 +186,11 @@ class InputManager:
             self.state.input_error = None
             return self._disabled_poll_result
         sample = self.adapter.read()
+        self.state.raw_input_gpio = sample.raw_gpio if sample.valid else None
+        if not sample.valid:
+            # An unreadable safety contact is never equivalent to a clear one.
+            sample.estop = True
+            self.state.jog_rearm_required = True
         estop_changed = (self.last_estop is None or
                          sample.estop != self.last_estop)
         self.last_estop = sample.estop
@@ -253,6 +268,7 @@ class InputManager:
                     for name in self.buttons))
         if button_released_for_rearm:
             self._suppress_buttons_until_release = False
+        button_events = []
         for name, button in self.buttons.items():
             if (not sample.valid or self._suppress_buttons_until_release or
                     button_released_for_rearm):
@@ -261,11 +277,21 @@ class InputManager:
             generated = button.update(bool(button_states.get(name, False)), now)
             if ((name in ("BACK", "CANCEL") and "press" in generated) or
                     (name in ("SELECT", "FN") and "short" in generated)):
-                self._emit(BUTTON_EVENTS[name][0])
-            if "long" in generated:
-                self._emit(BUTTON_EVENTS[name][1])
-        events = self.events
-        self.events = []
+                button_events.append(BUTTON_EVENTS[name][0])
+            if "long" in generated and BUTTON_EVENTS[name][1] is not None:
+                button_events.append(BUTTON_EVENTS[name][1])
+        # Gestures have priority over a saturated wheel batch. No wheel event
+        # may cross a selector/step transition or share a poll with a click.
+        transition = (previous_physical_axis != self.state.selected_physical_axis or
+                      previous_multiplier != self.state.selected_multiplier)
+        events = button_events + ([] if transition or button_events else self.events)
+        if button_events:
+            self.clear_wheel_pending()
+        else:
+            self.events = []
+        if len(events) > self.MAX_EVENTS:
+            self.dropped_events += len(events) - self.MAX_EVENTS
+            events = events[:self.MAX_EVENTS]
         axis_order = ("OFF", "X", "Y", "Z", "4", "5", "6")
         multiplier_order = ("X1", "X10", "X100")
         axis_direction = self._direction(
@@ -309,6 +335,7 @@ class SyntheticInputAdapter:
             "deadman": current.deadman,
             "mpg_delta": current.mpg_delta,
             "valid": current.valid, "valid_reason": current.valid_reason,
+            "raw_gpio": current.raw_gpio,
         }
         data.update(values)
         self.snapshot = InputSnapshot(**data)

@@ -10,6 +10,9 @@ MPG_DISPLAY_PROFILE="seeed_round_240"
 
 CIRCUITPY_WIFI_SSID=""
 CIRCUITPY_WIFI_PASSWORD=""
+# Opt in locally with a strong password; never commit actual credentials.
+# CIRCUITPY_WEB_API_PASSWORD=""
+# CIRCUITPY_WEB_API_PORT=80
 
 # DHCP/mDNS-friendly hostname. Keep it lowercase and avoid spaces.
 MPG_HOSTNAME="cdaprod-cnc-pendant"
@@ -74,12 +77,12 @@ MPG_PIN_AXIS_4="GPA3"
 MPG_PIN_AXIS_5="GPA4"
 MPG_PIN_AXIS_6="GPA5"
 MPG_PIN_MULTIPLIER_X1="GPA6"
-MPG_PIN_MULTIPLIER_X10="GPA7"
+MPG_PIN_MULTIPLIER_X10="GPB3"
 MPG_PIN_MULTIPLIER_X100="GPB0"
 # LOCAL Orange/Black contact; LOCAL Pink/Black returns to common. These are
 # not the MAIN cable conductors with the same colors.
 MPG_PIN_BUTTON_SELECT="GPB2"
-# GPB3..GPB5 are reserved in the canonical harness and remain unassigned.
+# GPA7 and GPB4..GPB5 are reserved in the canonical harness and remain unassigned.
 MPG_PIN_BUTTON_BACK=""
 MPG_PIN_BUTTON_FN=""
 MPG_PIN_BUTTON_CANCEL=""

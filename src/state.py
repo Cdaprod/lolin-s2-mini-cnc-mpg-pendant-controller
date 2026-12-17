@@ -86,6 +86,8 @@ class PendantState:
         # produced a valid sample. Never present an unobserved input as CLEAR.
         self.estop_input_configured = False
         self.deadman_enabled = False
+        self.jog_rearm_required = False
+        self.raw_input_gpio = None
         self.mpg_activity = 0
         self.mpg_activity_timestamp = None
         self.preview_wheel_steps = 0
@@ -115,6 +117,7 @@ class PendantState:
     def set_estop(self, active):
         self.estop_observed = bool(active)
         if active:
+            self.jog_rearm_required = True
             self.estop_latched = True
             self.machine_state = "estop"
             self.jog_active = False
@@ -124,6 +127,8 @@ class PendantState:
         if self.estop_observed:
             raise RuntimeError("cannot recover while E-stop contact is active")
         self.estop_latched = False
+        # A held deadman must be released before motion can be reauthorized.
+        self.jog_rearm_required = bool(self.deadman_enabled)
         self.machine_state = "connecting"
 
     def update_derived_positions(self):

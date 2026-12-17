@@ -28,6 +28,10 @@ Physical GPIO assignments remain intentionally unset until the documented
 electrical measurements and interface design are complete. Firmware can be
 developed and simulated without connecting unknown-voltage pendant signals.
 
+## Related CNC controller enclosure
+
+The separate Doesbot CNC controller enclosure CAD and assembly are maintained at [Cdaprod/doesbot-cnc-enclosure](https://github.com/Cdaprod/doesbot-cnc-enclosure). This pendant firmware/hardware remains a distinct project.
+
 ## Hardware engineering and preview
 
 ![CNC MPG pendant assembly preview](docs/hardware/pendant-assembly.png)
@@ -73,7 +77,7 @@ CIRCUITPY/
 └── lib/
 ```
 
-`deploy.sh` deploys only runtime Python files and vendored `lib/` content. It
+`deploy.sh` discovers targets and previews by default; explicit `--apply` assumes machine energy is already isolated. It deploys runtime Python files, fonts, HUD assets and vendored `lib/` content. It
 reconciles configuration with this default precedence:
 
 ```text
@@ -85,8 +89,8 @@ keys, and tracked defaults fill the remaining schema:
 
 ```bash
 CIRCUITPY=/path/to/CIRCUITPY ./deploy.sh --dry-run
-CIRCUITPY=/path/to/CIRCUITPY ./deploy.sh
-CIRCUITPY=/path/to/CIRCUITPY ./deploy.sh --runtime-only
+CIRCUITPY=/path/to/CIRCUITPY ./deploy.sh --apply
+CIRCUITPY=/path/to/CIRCUITPY ./deploy.sh --apply --runtime-only
 CIRCUITPY=/path/to/CIRCUITPY ./deploy.sh --verify
 ```
 
@@ -136,7 +140,7 @@ the process state has been confirmed. After recovery, unplug/replug the XIAO,
 confirm `mount | grep CIRCUITPY`, then deploy with:
 
 ```bash
-CIRCUITPY=/Volumes/CIRCUITPY ./deploy.sh
+CIRCUITPY=/Volumes/CIRCUITPY ./deploy.sh --apply
 ```
 
 To observe first boot, connect USB, identify the CDC port with
@@ -313,7 +317,7 @@ Disable it on untrusted networks: port 8080 has no authentication or TLS.
 Device RAM, simultaneous CircuitPython Web API access and touch must be
 commissioned on real hardware before production use.
 
-Deploy with `CIRCUITPY=/Volumes/CIRCUITPY ./deploy.sh --apply-local-settings`.
+Deploy with `CIRCUITPY=/Volumes/CIRCUITPY ./deploy.sh --apply --apply-local-settings`.
 Existing device settings do not inherit template changes automatically.
 
 ### Round-display commissioning (touch and text)

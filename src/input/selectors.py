@@ -30,6 +30,7 @@ class SelectorModel:
             self.state.selected_physical_axis = "OFF"
             self.state.selected_axis = None
             self.state.selector_function = "OFF"
+            self.state.active_page = "OPERATIONAL"
             return "OFF"
         if name not in self.axis_map:
             raise SelectorError("invalid physical axis: " + name)
@@ -59,6 +60,11 @@ class SelectorModel:
         )
         return self.state.jog_increment
 
+    def invalidate_multiplier(self):
+        """A missing or multi-contact step must never retain the last increment."""
+        self.state.selected_multiplier = "INVALID"
+        self.state.jog_increment = 0.0
+
     def update_contacts(self, active_axes, active_multipliers):
         """Decode one-hot contacts; ambiguous states fail to OFF/error."""
         axes = list(active_axes)
@@ -67,6 +73,7 @@ class SelectorModel:
             self.select_axis("OFF")
             raise SelectorError("axis selector is not one-hot")
         if len(multipliers) != 1:
+            self.invalidate_multiplier()
             raise SelectorError("multiplier selector is not one-hot")
         self.select_axis(axes[0])
         self.select_multiplier(multipliers[0])

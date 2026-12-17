@@ -423,12 +423,18 @@ class PendantApplication:
     def observe_estop(self, active):
         """Observe supplementary E-stop contact and immediately inhibit I/O."""
         self.safety.observe_estop(active)
+        if active:
+            self.input_manager.clear_wheel_pending()
+            self.controller.discard_queued("jog")
+            # File streaming is inhibited even if transport is already down.
+            self.streamer.inhibit()
         if active and (self.transport.connected or isinstance(self.controller, C3WirelessController)):
             self.controller.cancel_jog()
-            self.streamer.inhibit()
 
     def recover_estop(self):
         """Explicit recovery after the independently wired contact is safe."""
+        if self.state.input_valid is not True:
+            raise SafetyError("physical input sample unavailable")
         self.state.clear_estop_latch()
 
     def _machine_activity_blocks_network_association(self):
@@ -499,6 +505,8 @@ class PendantApplication:
             self.ui.set_dynamic_items("macros", self.macros.list())
         previous_screen = self.ui.current_screen
         command = self.ui.handle(event)
+        if self.ui.current_screen != previous_screen:
+            self.input_manager.clear_wheel_pending()
         if (previous_screen == "NETWORK" and
                 self.ui.current_screen == "NETWORK_INFO"):
             self.ui.network_info = self.network_service.info()
@@ -521,6 +529,7 @@ class PendantApplication:
                 return True
             return self.actions.dispatch(command.value)
         if name == "JOB_START":
+            self.safety.require_command(motion=True)
             if isinstance(self.controller, (BridgeController, C3StatusController, C3WirelessController)):
                 raise SafetyError("bridge file streaming is not implemented")
             job = self.storage.select_job(command.value)
@@ -533,6 +542,7 @@ class PendantApplication:
             self.streamer.pause()
             return True
         if name == "JOB_RESUME":
+            self.safety.require_command(motion=True)
             if isinstance(self.controller, C3StatusController):
                 raise SafetyError("C3 bench mode cannot control jobs")
             self.streamer.resume()
@@ -674,8 +684,12 @@ class PendantApplication:
                  increment_direction=sample.multiplier_direction)
             # Resolution changes also revoke the previous handwheel command.
             # Never interpret wheel deltas across a multiplier transition.
-            if isinstance(self.controller, C3WirelessController):
+            queued_jog = any(item[1] == "jog" for item in self.controller.queue)
+            self.controller.discard_queued("jog")
+            if (isinstance(self.controller, C3WirelessController) or
+                    (self.transport.connected and (self.state.jog_active or queued_jog))):
                 self.controller.cancel_jog()
+            self.state.jog_active = False
             self._record_selector_transition(
                 "resolution", sample.multiplier_direction, started)
         for kind in ("axis", "resolution"):
@@ -685,6 +699,10 @@ class PendantApplication:
         if sample.estop_changed:
             emit("input_state", input="estop_observe", active=sample.estop)
             self.observe_estop(sample.estop)
+        if (self.state.input_valid is True and not self.state.deadman_enabled
+                and not self.state.estop_latched):
+            # A fresh release after recovery/reconnect is the rearm boundary.
+            self.state.jog_rearm_required = False
         if sample.deadman_changed and not self.state.deadman_enabled:
             emit("input_state", input="deadman", active=False)
             queued_jog = any(item[1] == "jog" for item in self.controller.queue)
@@ -827,7 +845,12 @@ class PendantApplication:
                         len(self.network_service.scan_results)
                     )
         transport_started = self._diag_ticks_ms()
+        previous_connection = self.state.connection_state
         self.controller.poll(started)
+        if (previous_connection != "connected" and
+                self.state.connection_state == "connected"):
+            self.input_manager.reset_encoder()
+            self.state.jog_rearm_required = self.state.input_valid is not True or bool(self.state.deadman_enabled)
         if not isinstance(self.controller, (C3StatusController, C3WirelessController)):
             self.streamer.poll(started)
         events = self.watchdog.poll(started)

@@ -1038,6 +1038,9 @@ class RoundRenderer:
         # The menu layer is hidden on the operational HOME instrument. Avoid
         # rebuilding menu strings and updating six retained rows on every
         # input poll; the first menu transition updates the complete layer.
+        overlay = model.get("overlay")
+        safety_banner = (not is_home and overlay is not None and
+                         overlay[0] in ("E-STOP", "ALARM"))
         if not is_home:
             items = model.get("items", ())
             # Dynamic browser screens provide a disabled explanatory item
@@ -1053,7 +1056,7 @@ class RoundRenderer:
             window_start = menu_window_start(
                 selected, len(items), len(self.menu))
             visible_items = items[window_start:window_start + len(self.menu)]
-            changed = self.menu_title.set(model["title"]) or changed
+            changed = self.menu_title.set(overlay[0] if safety_banner else model["title"]) or changed
             separator_count = max(0, min(len(self.menu_separators),
                                          len(visible_items) - 1))
             for index, separator in enumerate(self.menu_separators):
@@ -1097,8 +1100,12 @@ class RoundRenderer:
                 animate=self.animations,
             ) or changed
             page = "{}/{}".format(selected + 1, len(items)) if items else "-"
-            changed = self.menu_footer.set(page + "  BACK | HOME") or changed
-        changed = self.overlay.update(model.get("overlay")) or changed
+            footer = page + "  BACK | HOME"
+            if safety_banner:
+                footer = ("MOTION INHIBITED" if state.estop_observed or
+                          overlay[0] == "ALARM" else "HOLD TO RECOVER")
+            changed = self.menu_footer.set(footer) or changed
+        changed = self.overlay.update(None if safety_banner else overlay) or changed
         changed = (theme_changed or self._halo_dirty or self._nav_dirty
                    or self._hud_dirty or self._highlight_dirty
                    or self._page_transition_dirty or self._encoder_dirty
