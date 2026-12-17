@@ -303,6 +303,8 @@ class PendantApplication:
                     config.get("button_debounce", 0.03),
                     config.get("button_long_press", 0.8),
                     config.get("axis_map"),
+                    config.get("selector_settle", 0.05),
+                    config.get("selector_invalid_grace", 0.2),
                 ) if input_adapter is not None else build_inputs(
                     config, state, shared_i2c))
             except Exception as exc:
@@ -601,8 +603,9 @@ class PendantApplication:
         diag_started = self._diag_ticks_ms()
         started = self.clock()
         sample = self.input_manager.poll(started)
-        if (sample.selector_changed or sample.multiplier_changed or
-                sample.selectors_valid_changed or sample.input_valid_changed):
+        if (sample.selector_raw_changed or sample.selector_changed or
+                sample.multiplier_changed or sample.selectors_valid_changed or
+                sample.input_valid_changed):
             # The input manager drops detents spanning selector transitions.
             # Clear retained visual/diagnostic activity as well so stale
             # movement is not shown or later attributed to the new selection.
@@ -625,6 +628,18 @@ class PendantApplication:
                  valid=self.state.input_valid,
                  reason=self.state.input_error or "none")
             self._diag_last_input_valid = self.state.input_valid
+        if sample.selector_raw_changed:
+            # Revoke motion at the raw contact boundary, before the debounce
+            # model commits a new visible selector position.
+            self.state.jog_rearm_required = bool(self.state.deadman_enabled)
+            queued_jog = any(item[1] == "jog"
+                             for item in getattr(self.controller, "queue", ()))
+            self.controller.discard_queued("jog")
+            if (isinstance(self.controller, C3WirelessController) or
+                    (self.transport.connected and
+                     (self.state.jog_active or queued_jog))):
+                self.controller.cancel_jog()
+            self.state.jog_active = False
         if sample.input_valid_changed and self.state.input_valid is False:
             # A failed MCP23017 snapshot invalidates the deadman and every
             # selector at once. Revoke both queued and active jog ownership.
