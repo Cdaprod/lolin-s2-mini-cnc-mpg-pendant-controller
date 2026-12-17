@@ -631,7 +631,8 @@ class PendantApplication:
         if sample.selector_raw_changed:
             # Revoke motion at the raw contact boundary, before the debounce
             # model commits a new visible selector position.
-            self.state.jog_rearm_required = bool(self.state.deadman_enabled)
+            self.state.jog_rearm_required = (
+                self.state.jog_rearm_required or bool(self.state.deadman_enabled))
             queued_jog = any(item[1] == "jog"
                              for item in getattr(self.controller, "queue", ()))
             self.controller.discard_queued("jog")
