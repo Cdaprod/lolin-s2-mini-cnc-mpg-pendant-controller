@@ -123,6 +123,9 @@ class InputManager:
             return False
         axes = sample.axes
         multipliers = sample.multipliers
+        self.state.raw_axis_contacts = axes if sample.valid else None
+        self.state.raw_multiplier_contacts = (
+            multipliers if sample.valid else None)
         self.last_axes = axes
         self.last_multipliers = multipliers
         previous_error = self.state.selector_error
