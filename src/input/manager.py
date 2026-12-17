@@ -73,7 +73,7 @@ class InputManager:
 
     def __init__(self, state, adapter=None, counts_per_detent=4, direction=1,
                  debounce=0.03, long_press=0.8, axis_map=None,
-                 selector_settle=0.05, selector_invalid_grace=0.2):
+                 selector_settle=0.0, selector_invalid_grace=0.0):
         self.state = state
         self.adapter = adapter or NullInputAdapter()
         self.decoder = MPGDecoder(counts_per_detent, direction)
