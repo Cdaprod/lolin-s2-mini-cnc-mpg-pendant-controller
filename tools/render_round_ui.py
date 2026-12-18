@@ -293,6 +293,20 @@ for i, (screen, _) in enumerate(assigned):
     ambient_sheet.paste(Image.open(OUT / f"ambient-{screen.lower()}.png"), (x, 12))
     ambient_draw.text((x, 260), f"{screen} · AMBIENT", font=heading, fill="#E5E7EB")
 ambient_sheet.save(OUT / "physical-pages-themed.png")
+
+# Explicit design fixture: settings are currently read-only on the pendant.
+radial = Image.open(ASSET_ROOT / "development" / "ambient_graphite.png").convert("RGBA")
+face = Image.new("RGBA", radial.size, rgb(theme.AMBIENT_MATERIAL["outer"]))
+face.alpha_composite(radial)
+draw = ImageDraw.Draw(face)
+for x, y, active in RoundLayout.radial_value_points(75):
+    color = theme.AMBIENT_MATERIAL["accent" if active else "graphite"]
+    draw.ellipse((x-2, y-2, x+2, y+2), fill=rgb(color))
+draw.text((120, 80), "BRIGHTNESS", anchor="mm", font=font, fill="#A0ADB7")
+draw.text((120, 120), "75%", anchor="mm", font=large, fill="#F4F7F8")
+draw.text((120, 160), "DESIGN PREVIEW", anchor="mm", font=small, fill="#A0ADB7")
+face.convert("RGB").save(OUT / "ambient-config-radial.png")
+
 Image.open(ASSET_ROOT / "development" / "ambient_graphite.png").save(
     OUT / "ambient-materials.png")
 # Readable contact sheets accompany every CI artifact for visual regression review.
