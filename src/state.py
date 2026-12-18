@@ -93,6 +93,7 @@ class PendantState:
         # None means unknown/unreadable; () is a valid all-open sample.
         self.raw_axis_contacts = None
         self.raw_multiplier_contacts = None
+        self.mpg_visual_position = None
         self.mpg_activity = 0
         self.mpg_activity_timestamp = None
         self.preview_wheel_steps = 0

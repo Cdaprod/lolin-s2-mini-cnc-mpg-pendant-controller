@@ -1,3 +1,5 @@
+- [x] Ambient arc uses native absolute encoder position independently of motion admission; removed 75 ms interpolation. Added host regression for skipped frames and reversals.
+- [ ] Verify host suite, physical CPR, refresh latency and safety overlay on device.
 # Engineering ledger
 
 Prepend new work under the applicable heading. Mark an item complete only when

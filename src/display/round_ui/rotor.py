@@ -193,7 +193,7 @@ def ambient_arc_strength(angle, sample, count=180):
 
 
 class EncoderArcMotion:
-    """Presentation-only signed displacement with monotonic interpolation."""
+    """Presentation-only absolute count tracking, with delta fallback."""
     def __init__(self, degrees_per_count=0.9):
         self.gain = math.radians(degrees_per_count)
         self.angle = 0.0
@@ -201,14 +201,19 @@ class EncoderArcMotion:
         self.timestamp = None
         self.last_update = None
         self.frame = None
+        self.position = None
 
-    def update(self, now, timestamp, delta):
-        dt = 0.0 if self.last_update is None else max(0.0, now - self.last_update)
+    def update(self, now, timestamp, delta, position=None):
         self.last_update = now
-        if timestamp is not None and timestamp != self.timestamp:
-            self.timestamp = timestamp
+        if position is not None:
+            if self.position is None:
+                self.position = int(position)
+            self.target += (int(position) - self.position) * self.gain
+            self.position = int(position)
+        elif self.position is None and timestamp is not None and timestamp != self.timestamp:
             self.target += int(delta) * self.gain
-        self.angle += (self.target - self.angle) * (1.0 - math.exp(-dt / 0.075))
+        self.timestamp = timestamp
+        self.angle = self.target
         return self.angle, 0.0
 
     def frame_due(self, now):

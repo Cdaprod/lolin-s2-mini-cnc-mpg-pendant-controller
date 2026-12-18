@@ -496,7 +496,11 @@ class RoundRenderer:
                 self._encoder_seen_timestamp = timestamp
                 if delta:
                     self._ambient_arc_last = now
-            angle, _ = self._ambient_arc_rotor.update(now, timestamp, delta)
+            position = getattr(state, "mpg_visual_position", None)
+            previous_position = self._ambient_arc_rotor.position
+            if position is not None and previous_position is not None and position != previous_position:
+                self._ambient_arc_last = now
+            angle, _ = self._ambient_arc_rotor.update(now, timestamp, delta, position)
             if self.ambient_arc is not None and self._ambient_arc_rotor.frame_due(now):
                 elapsed = now - self._ambient_arc_last if self._ambient_arc_last is not None else 2.0
                 visible = elapsed < 1.2 and not self._bezel_alarm_active and not self.home_group.hidden

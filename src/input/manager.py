@@ -20,7 +20,7 @@ class InputSnapshot:
 
     def __init__(self, mpg_a=False, mpg_b=False, axes=None, multipliers=None,
                  buttons=None, estop=False, deadman=False, mpg_delta=None,
-                 valid=True, valid_reason=None, raw_gpio=None):
+                 valid=True, valid_reason=None, raw_gpio=None, mpg_position=None):
         self.mpg_a = bool(mpg_a)
         self.mpg_b = bool(mpg_b)
         self.axes = tuple(axes or ())
@@ -29,6 +29,7 @@ class InputSnapshot:
         self.estop = bool(estop)
         self.deadman = bool(deadman)
         self.mpg_delta = mpg_delta
+        self.mpg_position = mpg_position
         self.valid = bool(valid)
         self.valid_reason = valid_reason
         self.raw_gpio = raw_gpio
@@ -190,6 +191,9 @@ class InputManager:
             self.state.input_error = None
             return self._disabled_poll_result
         sample = self.adapter.read()
+        # Presentation only: never feed absolute position into jog admission.
+        if sample.valid and sample.mpg_position is not None:
+            self.state.mpg_visual_position = int(sample.mpg_position) * self.decoder.direction
         self.state.raw_input_gpio = sample.raw_gpio if sample.valid else None
         if not sample.valid:
             # An unreadable safety contact is never equivalent to a clear one.
