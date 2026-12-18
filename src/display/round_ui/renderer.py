@@ -287,6 +287,7 @@ class RoundRenderer:
 
     def bind_ui(self, ui):
         self.ui = ui
+        ui.ambient_available = self.radial_control is not None and self._ambient_material
 
     def _set_bezel_alarm(self, overlay):
         """Retint only the retained bezel palette for a critical alarm."""
