@@ -132,3 +132,38 @@ class BezelRotorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AmbientArcTests(unittest.TestCase):
+    def test_feather_and_wrap(self):
+        from src.display.round_ui.rotor import ambient_arc_strength
+        self.assertEqual(ambient_arc_strength(0, 0), 1.0)
+        self.assertEqual(ambient_arc_strength(0, 90), 0.0)
+        self.assertAlmostEqual(ambient_arc_strength(0, 1), ambient_arc_strength(0, 179))
+        self.assertGreater(ambient_arc_strength(0, 1), ambient_arc_strength(0, 5))
+
+
+class EncoderArcMotionTests(unittest.TestCase):
+    def test_signed_displacement_and_no_idle_drift(self):
+        from src.display.round_ui.rotor import EncoderArcMotion
+        motion = EncoderArcMotion()
+        motion.update(0, None, 0)
+        previous = 0
+        for i in range(1, 101):
+            angle, _ = motion.update(i / 24, i, 4)
+            self.assertGreater(angle, previous)
+            previous = angle
+        angle, _ = motion.update(6, 100, 4)
+        self.assertAlmostEqual(angle, 2 * math.pi, places=4)
+        angle, _ = motion.update(7, 101, -4)
+        self.assertLess(angle, 2 * math.pi)
+
+    def test_absolute_position_tracks_skipped_frames_and_reversals(self):
+        from src.display.round_ui.rotor import EncoderArcMotion
+        motion = EncoderArcMotion()
+        motion.update(0, None, 0, 100)
+        for t, pos in enumerate((500, 900, 700, -100, 100), 1):
+            angle, _ = motion.update(t, None, 0, pos)
+            self.assertAlmostEqual(angle, math.radians((pos - 100) * 0.9))
+        angle, _ = motion.update(10, None, 0, 100)
+        self.assertAlmostEqual(angle, 0)

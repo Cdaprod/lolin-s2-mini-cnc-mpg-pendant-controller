@@ -86,6 +86,46 @@ def scene_factory(display):
 
 
 class RoundRendererTests(unittest.TestCase):
+    def test_ambient_illumination_session_editor(self):
+        state = PendantState()
+        state.active_page = "CONFIGURATION"
+        ui = UIManager(state)
+        ui.apply_selector_context()
+        self.assertFalse(any(item.target == "AMBIENT_ILLUMINATION" for item in ui.items()))
+        ui.ambient_available = True
+        index = next(i for i, item in enumerate(ui.items())
+                     if item.target == "AMBIENT_ILLUMINATION")
+        ui.focus["CONFIGURATION"] = index
+        ui._select_item()
+        self.assertEqual(ui.current_screen, "AMBIENT_ILLUMINATION")
+        self.assertEqual(ui.ambient_draft, 20)
+        # Isolate presentation interaction from unrelated connection overlays.
+        with patch.object(ui, "active_overlay", return_value=None):
+            self.assertIsNone(ui.rotate(200))
+            self.assertEqual(ui.ambient_draft, 100)
+            self.assertIsNone(ui.rotate(-200))
+            self.assertEqual(ui.ambient_draft, 0)
+            ui.rotate(53)
+            ui._select()
+            self.assertEqual(ui.ambient_illumination, 53)
+            self.assertIsNone(ui.ambient_draft)
+            ui._select_item()
+            ui.rotate(10)
+            ui.back()
+            self.assertEqual(ui.ambient_illumination, 53)
+            self.assertIsNone(ui.ambient_draft)
+            ui._select_item()
+            ui.rotate(10)
+            ui.apply_selector_context()
+            self.assertIsNone(ui.ambient_draft)
+
+    def test_radial_geometry_bounds(self):
+        self.assertFalse(any(p[2] for p in RoundLayout.radial_value_points(-1)))
+        self.assertTrue(all(p[2] for p in RoundLayout.radial_value_points(101)))
+        self.assertEqual(sum(p[2] for p in RoundLayout.radial_value_points(50)), 24)
+        with self.assertRaises(ValueError):
+            RoundLayout.radial_value_points(0, 1, 1)
+
     def test_menu_highlight_uses_short_friction_settle(self):
         node = Node()
         node.hidden = True
@@ -455,6 +495,39 @@ class RoundRendererTests(unittest.TestCase):
         renderer._set_bezel_alarm(None)
         self.assertEqual(renderer._bezel_palette,
                          list(bezel_palette.PALETTES["ice_optical"]))
+
+    def test_ambient_material_persists_across_pages_and_alarm_recovery(self):
+        base = bezel_palette.PALETTES["ambient_graphite"]
+
+        def ambient_scene(display):
+            scene = scene_factory(display)
+            scene["bezel_name"] = "ambient_graphite"
+            return scene
+
+        renderer = RoundRenderer(Display(), ambient_scene)
+        renderer._bezel_palette = list(base)
+        self.assertTrue(renderer._ambient_material)
+        self.assertEqual(renderer._bezel_base_palette, base)
+        pages = ("HOME", "EXPLORER", "CONFIGURATION", "PREVIEW")
+        for page in pages:
+            renderer._apply_page_theme(page)
+            self.assertEqual(renderer.active_theme, "ambient")
+            self.assertEqual(renderer._bezel_palette, list(base))
+
+        for overlay in (("E-STOP", "LATCHED"), ("ALARM", "9")):
+            self.assertTrue(renderer._set_bezel_alarm(overlay))
+            alarm = list(renderer._bezel_palette)
+            self.assertEqual(alarm[0], base[0])
+            self.assertNotEqual(alarm, list(base))
+            self.assertEqual(alarm[15], 0xFF4057)
+            self.assertEqual(tuple(alarm), theme.AMBIENT_ALARM_PALETTE)
+            for page in pages:
+                renderer._apply_page_theme(page)
+                self.assertEqual(renderer.active_theme, "ambient")
+                self.assertEqual(renderer._bezel_palette, alarm)
+            self.assertFalse(renderer._set_bezel_alarm(overlay))
+            self.assertTrue(renderer._set_bezel_alarm(None))
+            self.assertEqual(renderer._bezel_palette, list(base))
 
     def test_encoder_feedback_tracks_detent_direction_and_fades(self):
         state, _, _, renderer = self.make_renderer()
@@ -1085,3 +1158,72 @@ class RoundRendererTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AmbientCoordinateGeometryTests(unittest.TestCase):
+    def test_signed_coordinates_fit_without_dropping_digits(self):
+        from src.display.round_ui.geometry import coordinate_strokes
+        for value in ("+24.800", "-124.520", "+123456.789", "---"):
+            strokes = coordinate_strokes(value)
+            self.assertTrue(strokes)
+            self.assertTrue(all(0 <= x < 192 and 0 <= y < 52
+                                for a,b,c,d in strokes for x,y in ((a,b),(c,d))))
+        self.assertNotEqual(coordinate_strokes("+24.800"), coordinate_strokes("-24.800"))
+        self.assertNotEqual(coordinate_strokes("+24.800"), coordinate_strokes("+24.801"))
+
+
+class AmbientContinuousArcTests(unittest.TestCase):
+    def test_dense_arc_has_no_sample_gaps(self):
+        from src.display.round_ui.geometry import RoundLayout
+        points = RoundLayout.radial_value_points(75, segments=361)
+        self.assertTrue(all(max(abs(a[0]-b[0]), abs(a[1]-b[1])) <= 1
+                            for a,b in zip(points, points[1:])))
+        self.assertEqual(sum(p[2] for p in points), 271)
+
+
+class AmbientPreviewGeometryTests(unittest.TestCase):
+    def test_projection_stays_in_viewport(self):
+        from src.display.round_ui.geometry import preview_segments, preview_marker
+        for a,b,c,d,_ in preview_segments():
+            self.assertTrue(0 <= a < 176 and 0 <= c < 176)
+            self.assertTrue(0 <= b < 112 and 0 <= d < 112)
+        self.assertEqual(preview_marker(1000), preview_marker(40))
+        self.assertNotEqual(preview_marker(-20), preview_marker(20))
+
+
+class AmbientPaletteAllocationTests(unittest.TestCase):
+    def test_illumination_preserves_bevel_and_transparency(self):
+        from src.display.round_ui import theme, bezel_palette
+        base = bezel_palette.PALETTES["ambient_graphite"]
+        self.assertEqual(theme.ambient_palette_at(base, 20), tuple(base))
+        for intensity in (0, 50, 100):
+            adjusted = theme.ambient_palette_at(base, intensity)
+            self.assertEqual(adjusted[12:16], tuple(base[12:16]))
+            self.assertEqual(adjusted[0], 0)
+            self.assertNotEqual(adjusted[11], base[11])
+
+    def test_alarm_keeps_face_dark_and_bevel_red(self):
+        from src.display.round_ui import theme
+        colors = theme.AMBIENT_ALARM_PALETTE
+        self.assertEqual(len(colors), 16)
+        self.assertEqual(colors[0], 0)
+        self.assertLess(max(colors[i] >> 16 for i in range(1, 12)),
+                        min(colors[i] >> 16 for i in range(12, 16)))
+
+
+    def test_face_has_progressive_blue_channels(self):
+        from src.display.round_ui import theme, bezel_palette
+        for intensity in (0, 20, 50, 100):
+            face = theme.ambient_palette_at(
+                bezel_palette.PALETTES["ambient_graphite"], intensity)[1:12]
+            blue = [color & 255 for color in face]
+            self.assertEqual(blue, sorted(blue))
+            self.assertLessEqual(max(b-a for a,b in zip(blue, blue[1:])), 12)
+
+
+class AmbientHomeCompositionTests(unittest.TestCase):
+    def test_combined_increment_fits_ambient_row(self):
+        from src.display.round_ui.geometry import RoundLayout
+        x, y, width, height, role = RoundLayout.ambient_home_rows()["increment"]
+        self.assertGreaterEqual(width, 80)
+        self.assertGreaterEqual(height, 12)

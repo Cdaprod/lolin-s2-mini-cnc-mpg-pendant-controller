@@ -369,6 +369,36 @@
         "#868b8c"
       ],
       "bytes": 28800
+    },
+    {
+      "name": "ambient_graphite",
+      "label": "Ambient Graphite",
+      "file": "assets/round_hud/runtime/ambient_graphite.4bpp",
+      "development_png": "assets/round_hud/development/ambient_graphite.png",
+      "width": 240,
+      "height": 240,
+      "format": "row-major indexed 4bpp, least-significant nibble first",
+      "transparent_index": 0,
+      "palette_entries": 16,
+      "palette_rgb888": [
+        "#000000",
+        "#080a0b",
+        "#090c0d",
+        "#0a0e10",
+        "#0c1114",
+        "#0e1417",
+        "#0f161b",
+        "#11191e",
+        "#131c22",
+        "#141f26",
+        "#162229",
+        "#18252d",
+        "#24292e",
+        "#343a40",
+        "#4d5359",
+        "#676d73"
+      ],
+      "bytes": 28800
     }
   ],
   "sprite_assets": [
@@ -400,6 +430,5 @@
       "transparent_index": 0,
       "bytes": 48672
     }
-  ],
-  "generation_seconds": 7.352
+  ]
 }

@@ -150,16 +150,24 @@ class RoundRenderer:
         self._bezel_palette = self.palettes.get("bezel")
         self._bezel_base_palette = bezel_palette.PALETTES.get(
             scene.get("bezel_name") or bezel_palette.DEFAULT_BEZEL)
+        self._ambient_material = scene.get("bezel_name") == "ambient_graphite"
         self._bezel_alarm_active = False
         self._halo_palette = self.palettes.get("halo")
         self.themed_text = scene.get("themed_text", ())
         self.active_theme = None
         self.home_group = scene.get("home_group")
         self.menu_group = scene.get("menu_group")
+        self.radial_control = scene.get("radial_control")
+        self.preview = scene.get("preview")
         self.encoder_marker = scene.get("encoder_marker")
         self.encoder_trail = scene.get("encoder_trail")
         self.encoder_far_trail = scene.get("encoder_far_trail")
         self.encoder_palettes = scene.get("encoder_palettes", ())
+        self.ambient_arc = scene.get("ambient_arc")
+        self.ambient_arc_palette = scene.get("ambient_arc_palette")
+        from .rotor import EncoderArcMotion
+        self._ambient_arc_rotor = EncoderArcMotion()
+        self._ambient_arc_last = None
         self._encoder_angle = -90.0
         self._encoder_seen_timestamp = None
         self._encoder_started = 0.0
@@ -169,7 +177,8 @@ class RoundRenderer:
         self.state_label = TextComponent(scene["state_label"])
         self.axis_feedback = SelectorFeedback(scene["axis_feedback"], "AXIS")
         self.step_feedback = SelectorFeedback(scene["step_feedback"], "STEP")
-        self.axis = AxisReadout(scene["axis"], scene["value"], scene["context"])
+        self.axis = AxisReadout(scene["axis"], scene["value"], scene["context"],
+                                ambient=self._ambient_material)
         self.increment = IncrementBadge(scene["increment"])
         self.motion = MotionPrompt(scene["motion"])
         self.connectivity = ConnectivityGlyphs(scene["connectivity"])
@@ -228,8 +237,9 @@ class RoundRenderer:
 
     def _apply_page_theme(self, active_page):
         """Recolor retained DisplayIO objects without rebuilding the screen."""
-        name = theme.PAGE_THEMES.get(str(active_page or "HOME").upper(),
-                                     "industrial")
+        name = ("ambient" if self._ambient_material else
+                theme.PAGE_THEMES.get(str(active_page or "HOME").upper(),
+                                      "industrial"))
         if name == self.active_theme:
             return False
         colors = theme.select(name)
@@ -237,7 +247,8 @@ class RoundRenderer:
         # Keep the configured bezel geometry, but tint its retained palette
         # to the current page. This keeps navigation identity coherent without
         # rebuilding bitmaps or touching the selected artwork.
-        bezel_variant = theme.PAGE_BEZEL_PALETTES.get(name)
+        bezel_variant = ("ambient_graphite" if self._ambient_material else
+                         theme.PAGE_BEZEL_PALETTES.get(name))
         if bezel_variant is not None:
             self._bezel_base_palette = bezel_palette.PALETTES.get(
                 bezel_variant, self._bezel_base_palette)
@@ -250,7 +261,7 @@ class RoundRenderer:
                 dial[index] = colors["panel"]
             focus = self.palettes["focus"]
             focus[0] = colors["panel"]
-            focus[1] = colors.get("focus_border", colors["muted"])
+            focus[1] = colors["highlight"] if self._ambient_material else colors.get("focus_border", colors["muted"])
             focus[2] = colors["accent"]
             self.palettes["separator"][0] = colors["separator"]
             self._halo_accent = colors["accent"]
@@ -283,6 +294,7 @@ class RoundRenderer:
 
     def bind_ui(self, ui):
         self.ui = ui
+        ui.ambient_available = self.radial_control is not None and self._ambient_material
 
     def _set_bezel_alarm(self, overlay):
         """Retint only the retained bezel palette for a critical alarm."""
@@ -293,6 +305,8 @@ class RoundRenderer:
                   self._bezel_base_palette)
         if colors is None:
             return False
+        if active and self._ambient_material:
+            colors = theme.AMBIENT_ALARM_PALETTE
         changed = self._apply_bezel_palette(colors)
         self._bezel_alarm_active = active
         return changed
@@ -473,7 +487,38 @@ class RoundRenderer:
                     self._page_transition = None
                     self._page_transition_dirty = True
                     changed = True
-        if self.animations and self.ui is not None:
+        if self.animations and self.ui is not None and self._ambient_material:
+            from .rotor import ambient_arc_strength
+            state = self.ui.state
+            timestamp = getattr(state, "mpg_activity_timestamp", None)
+            delta = getattr(state, "mpg_activity", 0)
+            if timestamp is not None and timestamp != self._encoder_seen_timestamp:
+                self._encoder_seen_timestamp = timestamp
+                if delta:
+                    self._ambient_arc_last = now
+            position = getattr(state, "mpg_visual_position", None)
+            previous_position = self._ambient_arc_rotor.position
+            if position is not None and previous_position is not None and position != previous_position:
+                self._ambient_arc_last = now
+            angle, _ = self._ambient_arc_rotor.update(now, timestamp, delta, position)
+            if self.ambient_arc is not None and self._ambient_arc_rotor.frame_due(now):
+                elapsed = now - self._ambient_arc_last if self._ambient_arc_last is not None else 2.0
+                visible = elapsed < 1.2 and not self._bezel_alarm_active and not self.home_group.hidden
+                if visible:
+                    fade = min(1.0, (1.2 - elapsed) / 0.5)
+                    accent = theme.select("ambient")["accent"]
+                    for index in range(180):
+                        strength = int(100 * fade * ambient_arc_strength(angle, index))
+                        if strength:
+                            self.ambient_arc_palette[index + 1] = theme.shade_color(accent, strength)
+                            self.ambient_arc_palette.make_opaque(index + 1)
+                        else:
+                            self.ambient_arc_palette.make_transparent(index + 1)
+                if visible or not self.ambient_arc.hidden:
+                    self.ambient_arc.hidden = not visible
+                    self._encoder_dirty = True
+                    changed = True
+        elif self.animations and self.ui is not None:
             state = self.ui.state
             timestamp = getattr(state, "mpg_activity_timestamp", None)
             if timestamp is not None and timestamp != self._encoder_seen_timestamp:
@@ -759,7 +804,11 @@ class RoundRenderer:
                 x = 67 + (106 * i) // max(1, count - 1)
                 y = 120 - int(math.sqrt(max(0, 108 * 108 - (x - 120) ** 2)))
                 node.x, node.y = x - 3, y - 3
-                palette[1] = 0xFFFFFF if i == current else 0x667176
+                if self._ambient_material:
+                    palette[1] = (theme.AMBIENT_MATERIAL["accent"] if i == current
+                                  else theme.AMBIENT_MATERIAL["graphite"])
+                else:
+                    palette[1] = 0xFFFFFF if i == current else 0x667176
         self.nav_group.hidden = False
         self._nav_visible = True
         self._nav_until = time.monotonic() + 1.6
@@ -956,6 +1005,12 @@ class RoundRenderer:
             self._home_signature(state)
             if model["screen"] == "HOME" else None)
         theme_changed = self._apply_page_theme(model.get("active_page", "HOME"))
+        if self._ambient_material and not self._bezel_alarm_active:
+            base = bezel_palette.PALETTES["ambient_graphite"]
+            draft = model.get("radial_value")
+            intensity = draft["value"] if draft and not model.get("overlay") else model.get("ambient_illumination", 20)
+            adjusted = theme.ambient_palette_at(base, intensity)
+            theme_changed = self._apply_bezel_palette(adjusted) or theme_changed
         nav_changed = self._navigation(model)
         if model.get("overlay") and self._nav_visible:
             self.nav_group.hidden = True
@@ -1016,18 +1071,34 @@ class RoundRenderer:
             state_color = colors["accent"]
         else:
             state_color = colors["success"]
+        if self._ambient_material:
+            # A single contextual status line, rather than duplicate banners.
+            state_text = ""
         changed = self.state_label.set(state_text) or changed
         changed = self.state_label.set_color(state_color) or changed
         changed = self.axis.update(
-            selected_axis, coordinates.get(selected_axis), state.coordinate_mode,
+            selected_axis, (None if self._ambient_material and state.connection_state != "connected" else coordinates.get(selected_axis)), state.coordinate_mode,
             "mm",
         ) or changed
-        changed = self.increment.update(model["resolution_selector"]) or changed
+        increment = model["resolution_selector"]
+        changed = self.increment.update(increment) or changed
         controller = state.connection_state == "connected"
-        changed = self.motion.update(
-            model["jog_hold"], model["jog_armed"], model["mpg_activity"],
-            controller, link if wireless else None, colors,
-        ) or changed
+        if self._ambient_material:
+            if not controller:
+                status = "OFFLINE"
+            elif model["jog_hold"] and not model["jog_armed"]:
+                status = "MOTION INHIBITED"
+            elif state.machine_state in ("alarm", "estop", "hold"):
+                status = state.machine_state.upper()
+            else:
+                status = ""
+            changed = self.motion.text.set(status) or changed
+            changed = self.motion.text.set_color(colors["warning"]) or changed
+        else:
+            changed = self.motion.update(
+                model["jog_hold"], model["jog_armed"], model["mpg_activity"],
+                controller, link if wireless else None, colors,
+            ) or changed
         wifi = getattr(state, "wifi_state", "DISABLED") in (
             "CONNECTED", "connected"
         )
@@ -1056,11 +1127,16 @@ class RoundRenderer:
             window_start = menu_window_start(
                 selected, len(items), len(self.menu))
             visible_items = items[window_start:window_start + len(self.menu)]
+            ambient_explorer = self._ambient_material and model.get("screen") in ("EXPLORER", "JOB_BROWSER", "JOBS")
+            if ambient_explorer and items:
+                window_start = selected - 2
+                visible_items = tuple(items[i] if 0 <= i < len(items) else ("", False)
+                                      for i in range(window_start, window_start + 5))
             changed = self.menu_title.set(overlay[0] if safety_banner else model["title"]) or changed
             separator_count = max(0, min(len(self.menu_separators),
                                          len(visible_items) - 1))
             for index, separator in enumerate(self.menu_separators):
-                hidden = index >= separator_count
+                hidden = self._ambient_material or index >= separator_count
                 if separator.hidden != hidden:
                     separator.hidden = hidden
                     changed = True
@@ -1070,7 +1146,7 @@ class RoundRenderer:
                 text = ""
                 if index < len(visible_items):
                     text = visible_items[index][0]
-                    if not visible_items[index][1]:
+                    if text and not visible_items[index][1]:
                         text += "  -"
                 elif not visible_items and index == len(self.menu) // 2:
                     text = empty_state[0]
@@ -1086,9 +1162,11 @@ class RoundRenderer:
                                  self.menu_colors[1])
                 elif not visible_items:
                     row_color = self.menu_colors[1]
+                if ambient_explorer and visible_items and index != 2:
+                    row_color = colors["muted"]
                 if model.get("details") and index < len(visible_items):
                     detail_index = window_start + index
-                    if detail_index < len(model["details"]):
+                    if 0 <= detail_index < len(model["details"]):
                         label, value = model["details"][detail_index]
                         semantic_color = _detail_status_color(
                             label, value, colors)
@@ -1105,6 +1183,32 @@ class RoundRenderer:
                 footer = ("MOTION INHIBITED" if state.estop_observed or
                           overlay[0] == "ALARM" else "HOLD TO RECOVER")
             changed = self.menu_footer.set(footer) or changed
+        # Only an explicit configuration value model may expose the radial
+        # editor. Never substitute a demonstration value for real settings.
+        radial = model.get("radial_value")
+        if self.radial_control is not None:
+            if (radial is not None and not overlay and not is_home
+                    and model.get("active_page") == "CONFIGURATION"
+                    and self._page_transition is None):
+                changed = self.radial_control.update(
+                    radial["label"], radial["value"],
+                    radial.get("minimum", 0), radial.get("maximum", 100),
+                    radial.get("unit", "%"), radial.get("detail", "")
+                ) or changed
+                if self.menu_group is not None:
+                    self.menu_group.hidden = True
+            else:
+                changed = self.radial_control.hide() or changed
+        if self.preview is not None:
+            position = model.get("preview_simulated_x")
+            if (position is not None and not overlay and not is_home
+                    and model.get("active_page") == "PREVIEW"
+                    and self._page_transition is None):
+                changed = self.preview.update(position) or changed
+                if self.menu_group is not None:
+                    self.menu_group.hidden = True
+            else:
+                changed = self.preview.hide() or changed
         changed = self.overlay.update(None if safety_banner else overlay) or changed
         changed = (theme_changed or self._halo_dirty or self._nav_dirty
                    or self._hud_dirty or self._highlight_dirty

@@ -1,6 +1,7 @@
 """Retained, allocation-conscious components for the round instrument UI."""
 
 from . import theme
+from .geometry import RoundLayout
 
 _UNSET = object()
 
@@ -46,13 +47,14 @@ class InstrumentRing:
 
 
 class AxisReadout:
-    def __init__(self, axis_line, value_line, context_line):
+    def __init__(self, axis_line, value_line, context_line, ambient=False):
+        self.ambient = ambient
         self.axis = TextComponent(axis_line)
         self.value = TextComponent(value_line)
         self.context = TextComponent(context_line)
 
     def update(self, axis, value, coordinate_mode, units):
-        changed = self.axis.set(axis or "OFF")
+        changed = self.axis.set(("AXIS " + axis) if self.ambient and axis else (axis or "OFF"))
         shown = "---" if value is None else "{:+.3f}".format(value)
         changed = self.value.set(shown) or changed
         return self.context.set("{}  {}".format(
@@ -123,6 +125,53 @@ class ConnectivityGlyphs:
         return self.text.set("NET{}  SD{}  MENU".format(
             "+" if wifi else "-", "+" if storage else "-"
         ))
+
+
+class RadialValueControl:
+    """Retained arc bitmap; palette indices 0 transparent, 1 track, 2 active."""
+
+    def __init__(self, bitmap, group, label_line, value_line, detail_line):
+        self.bitmap = bitmap
+        self.group = group
+        self.label = TextComponent(label_line)
+        self.value = TextComponent(value_line)
+        self.detail = TextComponent(detail_line)
+        self.points = RoundLayout.radial_value_points(0, segments=361)
+        self.active_count = None
+        self.group.hidden = True
+
+    def update(self, label, value, minimum=0, maximum=100, unit="%", detail=""):
+        if maximum <= minimum:
+            raise ValueError("invalid radial value range")
+        value = max(minimum, min(maximum, value))
+        fraction = (value - minimum) / (maximum - minimum)
+        count = 0 if fraction == 0 else int(fraction * (len(self.points) - 1)) + 1
+        changed = self.group.hidden
+        self.group.hidden = False
+        if count != self.active_count:
+            # Repaint track then active prefix: overlapping samples must not
+            # erase the active endpoint when decreasing a value.
+            for index, (x, y, _) in enumerate(self.points):
+                color = 1
+                for dy in range(-2, 3):
+                    for dx in range(-2, 3):
+                        if dx * dx + dy * dy <= 4:
+                            self.bitmap[x + dx, y + dy] = color
+            for x, y, _ in self.points[:count]:
+                for dy in range(-2, 3):
+                    for dx in range(-2, 3):
+                        if dx * dx + dy * dy <= 4:
+                            self.bitmap[x + dx, y + dy] = 2
+            self.active_count = count
+            changed = True
+        changed = self.label.set(label) or changed
+        changed = self.value.set("{}{}".format(value, unit)) or changed
+        return self.detail.set(detail) or changed
+
+    def hide(self):
+        changed = not self.group.hidden
+        self.group.hidden = True
+        return changed
 
 
 class MenuHighlight:

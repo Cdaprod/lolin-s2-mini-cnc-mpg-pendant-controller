@@ -199,3 +199,16 @@ class SelectorSettlingTests(unittest.TestCase):
         with self.assertRaises(SafetyError):
             actions.jog(1)
         self.assertEqual(controller.queue, [])
+
+
+    def test_recover_inconsistent_committed_selector(self):
+        self.manager.selectors.axis_map["6"] = "PREVIEW"
+        self.adapter.set(axes=("6",), mpg_delta=0)
+        self.manager.poll(1.0)
+        self.manager.poll(1.06)
+        self.state.selector_function = "OFF"
+        self.state.active_page = "OPERATIONAL"
+        self.manager.poll(1.07)
+        self.assertEqual(self.state.selector_function, "PREVIEW")
+        self.assertEqual(self.state.active_page, "PREVIEW")
+        self.assertIsNone(self.state.selected_axis)

@@ -4,7 +4,31 @@ Add a palette to THEMES and set MPG_UI_THEME in settings.toml to activate it.
 The original symbols remain for compatibility with existing renderers.
 """
 
+# Owner-approved material calibration; percentages are design-space values,
+# not physical backlight PWM. Falloff is the intermediate radial stop.
+AMBIENT_MATERIAL = {
+    "illumination_percent": 20,
+    "falloff_percent": 20,
+    "bevel_px": 3,
+    "outer": 0x080A0B,
+    "recess": 0x14181C,
+    "graphite": 0x343A40,
+    "directional_highlight": 0x676D73,
+    "illumination": 0x285B75,
+    "accent": 0xB1DAED,
+}
+
 THEMES = {
+    "ambient": {
+        "background": AMBIENT_MATERIAL["outer"],
+        "panel": AMBIENT_MATERIAL["recess"],
+        "text": 0xF4F7F8, "muted": 0xA0ADB7,
+        "accent": AMBIENT_MATERIAL["accent"], "success": 0x21E69A,
+        "warning": 0xF2C230, "danger": 0xFF4057,
+        "highlight": AMBIENT_MATERIAL["illumination"],
+        "separator": AMBIENT_MATERIAL["graphite"],
+        "focus_border": AMBIENT_MATERIAL["accent"],
+    },
     "industrial": {
         "background": 0x030708, "panel": 0x101719, "text": 0xF4F7F8,
         "muted": 0x738084, "accent": 0x00D9EC, "success": 0x21E69A,
@@ -48,8 +72,10 @@ PAGE_BEZEL_PALETTES = {
 }
 
 
-def for_page(page):
+def for_page(page, preferred_theme=None):
     """Resolve a physical top-level page to its visual palette."""
+    if str(preferred_theme or "").lower() == "ambient":
+        return THEMES["ambient"]
     return select(PAGE_THEMES.get(str(page or "HOME").upper(), "industrial"))
 
 
@@ -79,3 +105,28 @@ MACHINE_COLORS = {
     "idle": GREEN, "run": CYAN, "jog": CYAN, "hold": YELLOW,
     "alarm": RED, "estop": RED, "disconnected": MUTED,
 }
+
+
+def ambient_palette_at(base, intensity):
+    """Adjust the continuous face (1–11), preserving bevel (12–15)."""
+    intensity = max(0, min(100, intensity))
+    if intensity == 20:
+        return tuple(base)
+    result = list(base)
+    m = AMBIENT_MATERIAL
+    stop = max(.01, min(.99, m["falloff_percent"] / 100))
+    for index in range(1, 12):
+        t = (index - 1) / 10
+        weight = t ** (1 + stop) * (intensity - 20) / 100
+        result[index] = sum(max(0, min(255, round(
+            ((base[index] >> shift) & 255) + weight *
+            (((m["illumination"] >> shift) & 255) -
+             ((m["recess"] >> shift) & 255))))) << shift
+            for shift in (16, 8, 0))
+    return tuple(result)
+
+
+AMBIENT_ALARM_PALETTE = (0, 0x080203, 0x0B0304, 0x0E0405, 0x110506,
+                         0x140607, 0x170708, 0x1A0809, 0x1D090A, 0x200A0B,
+                         0x230B0C, 0x260C0D, 0x700D16, 0x90121C,
+                         0xD02030, 0xFF4057)

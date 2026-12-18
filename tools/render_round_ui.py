@@ -10,6 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from PIL import Image, ImageDraw, ImageFont
 from src.display.round_ui import bezel_palette, theme
+from src.display.round_ui.geometry import RoundLayout, preview_segments, preview_marker
 from src.display.round_ui.effects import (TOUCH_BITMAP_CENTER,
                                           TOUCH_BITMAP_SIZE,
                                           TOUCH_HOLD_PROGRESS,
@@ -21,6 +22,8 @@ from src.display.round_ui.rotor import (
     BEZEL_ARC_TILE_SIZE, BEZEL_SEGMENT_COUNT,
     BEZEL_SEGMENT_OFFSET_RAD, BEZEL_TRACK_RADIUS,
     bezel_segment_levels)
+from src.display.round_ui.coordinate_font import (
+    STRIKES, load_strike, fit_coordinate, coordinate_pixels)
 from src.display.ui import build_screens
 from src.display.navigation import menu_window_start
 
@@ -75,6 +78,15 @@ screens = build_screens()
 names = ["HOME", "MAIN_MENU", "MACHINE", "JOBS", "JOB_BROWSER",
          "ACTIVE_JOB", "EXPLORER", "CONFIGURATION", "CONTROLLER",
          "NETWORK", "SETTINGS", "SYSTEM", "SYSTEM_INFO", "PREVIEW"]
+numeric_strikes = {}
+for size in STRIKES:
+    try:
+        numeric_strikes[size] = load_strike(
+            Path(__file__).resolve().parents[1] / "fonts" /
+            ("DejaVuSans-ExtraLight-%d.bdf" % size))
+    except (OSError, ValueError, MemoryError):
+        numeric_strikes[size] = None
+
 runtime_fonts = Path(__file__).resolve().parents[1] / "fonts-source"
 regular_candidates = (
     runtime_fonts / "DejaVuSans.ttf",
@@ -142,12 +154,13 @@ def draw_rotor_segments(image, colors, angle):
                         pixels[px, py] = rgb(color)
 
 
-for skin in ("industrial", "ice", "amber", "spectrum"):
+for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
     # Retain per-theme previews for color regression; also publish a page-
     # accurate composite showing the palette chosen by physical selector.
     c = theme.select(skin)
-    page_bezel = load_runtime_bezel(
-        ARGS.bezel, theme.PAGE_BEZEL_PALETTES[skin])
+    page_bezel = (Image.open(ASSET_ROOT / "development" / "ambient_graphite.png").convert("RGBA")
+                  if skin == "ambient" else load_runtime_bezel(
+                      ARGS.bezel, theme.PAGE_BEZEL_PALETTES[skin]))
     for name in names:
         screen = screens[name]
         base = Image.new("RGBA", (240, 240), rgb(c["background"]) + (255,))
@@ -155,14 +168,39 @@ for skin in ("industrial", "ice", "amber", "spectrum"):
         d = ImageDraw.Draw(im)
         # Four physical top-level page positions; no pager at idle in firmware.
         page = {"EXPLORER": 1, "CONFIGURATION": 2, "PREVIEW": 3}.get(name, 0)
-        draw_rotor_segments(im, c, 0.0)
+        if skin != "ambient":
+            draw_rotor_segments(im, c, 0.0)
         d = ImageDraw.Draw(im)
         for i in range(4):
             x = 67 + (106 * i) // 3
             y = 120 - int(math.sqrt(108 * 108 - (x - 120) ** 2))
-            fill = 0xFFFFFF if i == page else 0x667176
+            fill = ((theme.AMBIENT_MATERIAL["accent"] if i == page else
+                     theme.AMBIENT_MATERIAL["graphite"]) if skin == "ambient" else
+                    (0xFFFFFF if i == page else 0x667176))
             d.ellipse((x-3, y-3, x+3, y+3), fill=rgb(fill))
-        if name == "HOME":
+        if name == "HOME" and skin == "ambient":
+            labels = {"state": ("", "success"), "axis": ("AXIS X", "accent"),
+                      "dro": ("+124.520", "text"), "context": ("", "muted"),
+                      "increment": ("X10", "warning"), "motion": ("", "accent")}
+            for key, (x, y, w, h, role) in RoundLayout.ambient_home_rows().items():
+                size, scale, _ = RoundLayout.AMBIENT_TYPE[role]
+                face = ImageFont.truetype(str(bold_source if scale > 1 else regular_source), size)
+                label, color = labels[key]
+                if key == "dro":
+                    result = fit_coordinate(label, numeric_strikes, w, h) if len(label) <= 32 else None
+                    for px, py in coordinate_pixels(result, w, h):
+                        d.point((x+px, y+py), fill=rgb(c[color]))
+                    continue
+                d.text((x + w // 2, y + h // 2), label, anchor="mm",
+                       font=face, fill=rgb(c[color]))
+        elif name == "PREVIEW" and skin == "ambient":
+            d.text((120,49), "SAFE SIMULATION", anchor="mm", font=font, fill=rgb(c["text"]))
+            for a,b,e,f,color in preview_segments():
+                d.line((a+32,b+62,e+32,f+62), fill=rgb(c["separator" if color == 1 else "accent"]))
+            x,y = preview_marker(0)
+            d.rectangle((x+30,y+60,x+34,y+64), fill=rgb(c["text"]))
+            d.text((120,187), "DEMO X +0.000", anchor="mm", font=font, fill=rgb(c["muted"]))
+        elif name == "HOME":
             d.text((120, 43), "READY", anchor="mm", font=large, fill=rgb(c["success"]))
             d.text((120, 72), "X", anchor="mm", font=large, fill=rgb(c["accent"]))
             d.text((120, 111), "+124.520", anchor="mm", font=large, fill=rgb(c["text"]))
@@ -174,7 +212,8 @@ for skin in ("industrial", "ice", "amber", "spectrum"):
             while title and d.textbbox((0, 0), title, font=title_font)[2] > 166:
                 title = title[:-1]
             d.text((120, 43), title, anchor="mm", font=title_font, fill=rgb(c["text"]))
-            d.line((44, 55, 196, 55), fill=rgb(c.get("separator", c["muted"])), width=1)
+            if skin != "ambient":
+                d.line((44, 55, 196, 55), fill=rgb(c.get("separator", c["muted"])), width=1)
             items = screen.items
             if not items:
                 if screen.dynamic == "jobs":
@@ -187,15 +226,23 @@ for skin in ("industrial", "ice", "amber", "spectrum"):
                     items = ["No items available"]
             focus = min(2, len(items)-1)
             start = menu_window_start(focus, len(items), 6)
-            for row, item in enumerate(items[start:start+6]):
+            ambient_explorer = skin == "ambient" and name in ("EXPLORER", "JOBS", "JOB_BROWSER")
+            if ambient_explorer:
+                start = focus - 2
+                visible = [items[i] if 0 <= i < len(items) else "" for i in range(start, start + 5)]
+            else:
+                visible = items[start:start+6]
+            for row, item in enumerate(visible):
                 label = item.label if hasattr(item, "label") else item
                 enabled = getattr(item, "enabled", True)
                 y = 62 + row * 22
-                if row == focus - start:
+                if skin == "ambient" and row == focus - start:
+                    d.rounded_rectangle((30,58+row*22,209,75+row*22), radius=6, fill=rgb(c["highlight"]))
+                elif row == focus - start:
                     d.rounded_rectangle((30, y-4, 210, y+17), radius=5,
                                         fill=rgb(c["panel"]), outline=rgb(c.get("focus_border", c["muted"])), width=1)
                     d.rounded_rectangle((30, y-4, 34, y+17), radius=2, fill=rgb(c["accent"]))
-                elif row:
+                elif row and skin != "ambient":
                     d.line((37, y-7, 203, y-7), fill=rgb(c.get("separator", c["muted"])), width=1)
                 available = 156
                 label = str(label)
@@ -203,8 +250,12 @@ for skin in ("industrial", "ice", "amber", "spectrum"):
                     label = label[:-2]
                     if not label.endswith("…"):
                         label += "…"
-                d.text((43, y), label, font=font,
-                       fill=rgb(c["text"] if enabled else c["muted"]))
+                if ambient_explorer:
+                    d.text((108, 67 + row * 22), label, anchor="mm", font=font,
+                           fill=rgb(c["text"] if enabled and row == 2 else c["muted"]))
+                else:
+                    d.text((43, y), label, font=font,
+                           fill=rgb(c["text"] if enabled else c["muted"]))
             d.text((120, 211), "BACK  ·  HOME", anchor="mm", font=small, fill=rgb(c["muted"]))
         im.save(OUT / f"{skin}-{name.lower()}.png")
 
@@ -255,7 +306,45 @@ for i, (screen, palette) in enumerate(assigned):
     page_sheet.paste(preview, (x, 12))
     page_draw.text((x, 260), f"{screen} · {palette.upper()}",
                    font=heading, fill="#E5E7EB")
-page_sheet.save(OUT / "physical-pages-themed.png")
+page_sheet.save(OUT / "physical-pages-legacy.png")
+# Material milestone: retain existing page content while replacing its skin.
+# This is a host design fixture, not evidence of embedded runtime activation.
+ambient_sheet = Image.new("RGB", (1120, 310), "#15191D")
+ambient_draw = ImageDraw.Draw(ambient_sheet)
+for i, (screen, _) in enumerate(assigned):
+    x = 20 + i * 280
+    with Image.open(OUT / f"ambient-{screen.lower()}.png") as page_image:
+        ambient_sheet.paste(page_image, (x, 12))
+    ambient_draw.text((x, 260), f"{screen} · AMBIENT", font=heading, fill="#E5E7EB")
+ambient_sheet.save(OUT / "physical-pages-themed.png")
+# Guard against a stale or independently recomposed physical-page contact sheet.
+for i, (screen, _) in enumerate(assigned):
+    x = 20 + i * 280
+    with Image.open(OUT / f"ambient-{screen.lower()}.png") as page_image:
+        assert ambient_sheet.crop((x,12,x+240,252)).tobytes() == page_image.convert("RGB").tobytes(), screen
+
+# Explicit design fixture: settings are currently read-only on the pendant.
+radial = Image.open(ASSET_ROOT / "development" / "ambient_graphite.png").convert("RGBA")
+face = Image.new("RGBA", radial.size, rgb(theme.AMBIENT_MATERIAL["outer"]))
+face.alpha_composite(radial)
+draw = ImageDraw.Draw(face)
+points = RoundLayout.radial_value_points(75, segments=361)
+for active_pass in (False, True):
+    for x, y, active in points:
+        if active_pass and not active:
+            continue
+        color = theme.AMBIENT_MATERIAL["accent" if active_pass else "graphite"]
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                if dx * dx + dy * dy <= 4:
+                    draw.point((x+dx, y+dy), fill=rgb(color))
+draw.text((120, 80), "BRIGHTNESS", anchor="mm", font=font, fill="#A0ADB7")
+draw.text((120, 120), "75%", anchor="mm", font=large, fill="#F4F7F8")
+draw.text((120, 160), "DESIGN PREVIEW", anchor="mm", font=small, fill="#A0ADB7")
+face.convert("RGB").save(OUT / "ambient-config-radial.png")
+
+Image.open(ASSET_ROOT / "development" / "ambient_graphite.png").save(
+    OUT / "ambient-materials.png")
 # Readable contact sheets accompany every CI artifact for visual regression review.
 for skin in ("industrial", "ice", "amber", "spectrum"):
     sheet = Image.new("RGB", (1120, 1160), "#15191D")
@@ -269,7 +358,7 @@ for skin in ("industrial", "ice", "amber", "spectrum"):
         draw.text((x, y + 245), name.replace("_", " "),
                   font=heading, fill="#E5E7EB")
     sheet.save(OUT / f"{skin}-contact-sheet.png")
-print(f"Generated {len(names)*4} previews + 4 contact sheets in {OUT}")
+print(f"Generated {len(names)*5} previews + 5 contact sheets in {OUT}")
 
 # The user-provided photo showed the browser's no-files page. Keep both
 # storage outcomes visible in snapshots so that blank-row regressions are
@@ -443,3 +532,18 @@ for degrees in (0, 90, 180, 270):
     draw.text((120, 211), "BEZEL {:03d} DEG".format(degrees), anchor="mm",
               font=small, fill=rgb(colors["muted"]))
     image.save(OUT / "bezel-angle-{:03d}.png".format(degrees))
+
+# Explicit encoder-activity design fixture, separate from the idle Home image.
+from src.display.round_ui.rotor import ambient_arc_strength
+import math
+with Image.open(OUT / "ambient-home.png") as source:
+    activity = source.convert("RGB")
+for ay in range(240):
+    for ax in range(240):
+        dx, dy = ax - 120, ay - 120
+        if 110 * 110 <= dx * dx + dy * dy <= 114 * 114:
+            index = int((math.atan2(dy, dx) % (2 * math.pi)) * 180 / (2 * math.pi))
+            strength = ambient_arc_strength(0, index)
+            if strength:
+                activity.putpixel((ax, ay), rgb(theme.shade_color(theme.select("ambient")["accent"], int(100 * strength))))
+activity.save(OUT / "ambient-home-encoder.png")

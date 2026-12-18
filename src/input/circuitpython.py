@@ -85,7 +85,8 @@ class CircuitPythonInputAdapter:
         raw_gpio = (self.resources[0].value if self.selector_refresh is not None
                     and self.resources else None)
         return InputSnapshot(a, b, axes, multipliers, buttons, estop,
-                             deadman, delta, raw_gpio=raw_gpio)
+                             deadman, delta, raw_gpio=raw_gpio,
+                             mpg_position=position if self.encoder is not None else None)
 
 
 def _input_pin(board, digitalio, name, pull_up=True):

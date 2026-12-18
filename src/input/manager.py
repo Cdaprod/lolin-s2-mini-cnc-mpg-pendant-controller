@@ -20,7 +20,7 @@ class InputSnapshot:
 
     def __init__(self, mpg_a=False, mpg_b=False, axes=None, multipliers=None,
                  buttons=None, estop=False, deadman=False, mpg_delta=None,
-                 valid=True, valid_reason=None, raw_gpio=None):
+                 valid=True, valid_reason=None, raw_gpio=None, mpg_position=None):
         self.mpg_a = bool(mpg_a)
         self.mpg_b = bool(mpg_b)
         self.axes = tuple(axes or ())
@@ -29,6 +29,7 @@ class InputSnapshot:
         self.estop = bool(estop)
         self.deadman = bool(deadman)
         self.mpg_delta = mpg_delta
+        self.mpg_position = mpg_position
         self.valid = bool(valid)
         self.valid_reason = valid_reason
         self.raw_gpio = raw_gpio
@@ -157,7 +158,9 @@ class InputManager:
                 self.selectors.select_axis("OFF")
                 error = ("axis selector is not one-hot" if len(axes) != 1
                          else "axis selector value is invalid")
-            elif self.state.selected_physical_axis != axis_value:
+            elif (self.state.selected_physical_axis != axis_value or
+                  (axis_value != "OFF" and
+                   self.state.selector_function == "OFF")):
                 try:
                     self.selectors.select_axis(axis_value)
                 except SelectorError:
@@ -188,6 +191,9 @@ class InputManager:
             self.state.input_error = None
             return self._disabled_poll_result
         sample = self.adapter.read()
+        # Presentation only: never feed absolute position into jog admission.
+        if sample.valid and sample.mpg_position is not None:
+            self.state.mpg_visual_position = int(sample.mpg_position) * self.decoder.direction
         self.state.raw_input_gpio = sample.raw_gpio if sample.valid else None
         if not sample.valid:
             # An unreadable safety contact is never equivalent to a clear one.
@@ -201,6 +207,7 @@ class InputManager:
                            deadman != self.last_deadman)
         self.last_deadman = deadman
         previous_physical_axis = self.state.selected_physical_axis
+        previous_function = self.state.selector_function
         previous_multiplier = self.state.selected_multiplier
         previous_selectors_valid = self.state.selectors_valid
         input_backend_configured = bool(
@@ -213,7 +220,8 @@ class InputManager:
             else None)
         input_valid_changed = previous_input_valid != self.state.input_valid
         selector_raw_changed = self._update_selectors(sample, now)
-        selector_changed = previous_physical_axis != self.state.selected_physical_axis
+        selector_changed = (previous_physical_axis != self.state.selected_physical_axis or
+                            previous_function != self.state.selector_function)
         multiplier_changed = previous_multiplier != self.state.selected_multiplier
         selectors_valid_changed = previous_selectors_valid != self.state.selectors_valid
         if getattr(self.adapter, "configured", True):

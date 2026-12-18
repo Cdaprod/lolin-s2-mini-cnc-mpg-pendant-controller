@@ -3,11 +3,13 @@
 import math
 
 from . import bezel_palette, theme
+from .geometry import RoundLayout, preview_segments, preview_marker
 from .rotor import (BEZEL_ARC_TILE_SIZE, BEZEL_SEGMENT_COUNT,
                     BEZEL_SEGMENT_OFFSET_RAD, BEZEL_TRACK_RADIUS)
 from .effects import (TOUCH_BITMAP_CENTER, TOUCH_BITMAP_SIZE,
                       TOUCH_PALETTE_SIZE, touch_zone)
 from .renderer import RoundRenderer
+from .coordinate_font import STRIKES, load_strike, fit_coordinate, coordinate_pixels
 
 _BACKLIGHT_OUTPUT = None
 _BITMAP_FONT_CACHE = {}
@@ -81,6 +83,55 @@ def build_gc9a01(config, shared_spi=None):
         output.switch_to_output(value=True)
         _BACKLIGHT_OUTPUT = output
     return display
+
+
+class _CoordinateLine:
+    """Retained 1bpp numeric bitmap with bounded, lazy BDF strike cache."""
+    def __init__(self, displayio, x, y, w, h, color, font_root="/fonts"):
+        self.width, self.height = w, h
+        self.bitmap = displayio.Bitmap(w, h, 2)
+        self.palette = displayio.Palette(2)
+        self.palette.make_transparent(0)
+        self.palette[1] = color
+        self.node = displayio.TileGrid(self.bitmap, pixel_shader=self.palette, x=x, y=y)
+        self.text = None
+        self.strikes = {}
+        self.font_root = font_root
+        self.status = "uninitialized"
+
+    def set_color(self, color):
+        if self.palette[1] == color:
+            return False
+        self.palette[1] = color
+        return True
+
+    def _fit(self, text):
+        for size in STRIKES:
+            if size not in self.strikes:
+                try:
+                    self.strikes[size] = load_strike(
+                        self.font_root + "/DejaVuSans-ExtraLight-%d.bdf" % size)
+                except (OSError, ValueError, MemoryError):
+                    self.strikes[size] = None
+            glyphs = self.strikes[size]
+            if glyphs:
+                result = fit_coordinate(text, {size: glyphs}, self.width, self.height)
+                if result is not None:
+                    return result
+        return None
+
+    def set_text(self, text):
+        if text == self.text:
+            return False
+        self.text = text
+        self.bitmap.fill(0)
+        # Reject unbounded input before constructing placement lists.
+        result = self._fit(text) if len(text) <= 32 else None
+        self.status = "ok" if result else (
+            "overflow" if any(self.strikes.values()) else "font unavailable")
+        for x, y in coordinate_pixels(result, self.width, self.height):
+            self.bitmap[x, y] = 1
+        return True
 
 
 def _line(displayio, terminalio, width, height, x, y, color=theme.TEXT,
@@ -292,7 +343,9 @@ def displayio_scene(display, colors=None, bezel_name=None):
     # around the ring; the arcs themselves never spin or change orientation.
     rotor_segments = []
     rotor_palette_bank = []
-    rotor_sheet, rotor_frame_count = _load_rotor_sprite_sheet(displayio)
+    rotor_sheet, rotor_frame_count = (
+        (None, 0) if bezel_name == "ambient_graphite" and bezel_bitmap is not None
+        else _load_rotor_sprite_sheet(displayio))
     if rotor_sheet is not None:
         rotor_count = BEZEL_SEGMENT_COUNT
         # Palette entries for each intensity are built once. Animation swaps a
@@ -375,6 +428,24 @@ def displayio_scene(display, colors=None, bezel_name=None):
     palettes["encoder"] = (encoder_palette, encoder_trail_palette,
                             encoder_far_palette)
 
+    ambient_arc = None
+    ambient_arc_palette = None
+    if bezel_name == "ambient_graphite" and bezel_bitmap is not None:
+        arc_bitmap = displayio.Bitmap(240, 240, 181)
+        ambient_arc_palette = displayio.Palette(181)
+        ambient_arc_palette.make_transparent(0)
+        for ay in range(240):
+            for ax in range(240):
+                dx, dy = ax - 120, ay - 120
+                if 110 * 110 <= dx * dx + dy * dy <= 114 * 114:
+                    index = int((math.atan2(dy, dx) % (2 * math.pi)) * 180 / (2 * math.pi))
+                    arc_bitmap[ax, ay] = index + 1
+        for index in range(1, 181):
+            ambient_arc_palette.make_transparent(index)
+        ambient_arc = displayio.TileGrid(arc_bitmap, pixel_shader=ambient_arc_palette)
+        ambient_arc.hidden = True
+        root.append(ambient_arc)
+
     # Build the retained touch pulse once; its layer is moved above ordinary
     # labels below so the contact response remains visible on a direct tap.
     # CircuitPython expects the number of distinct pixel values here (not a
@@ -414,6 +485,21 @@ def displayio_scene(display, colors=None, bezel_name=None):
                    colors["accent"], True)
     connectivity = _line(displayio, terminalio, 106, 10, 67, 194,
                          colors["muted"], True)
+    if bezel_name == "ambient_graphite" and bezel_bitmap is not None:
+        def ambient_line(name, color):
+            x, y, w, h, role = RoundLayout.ambient_home_rows()[name]
+            _, scale, _ = RoundLayout.AMBIENT_TYPE[role]
+            return _line(displayio, terminalio, w, h, x, y, color, True, scale)
+        state_label = ambient_line("state", colors["success"])
+        axis = ambient_line("axis", colors["accent"])
+        x, y, w, h, _ = RoundLayout.ambient_home_rows()["dro"]
+        value = _CoordinateLine(displayio, x, y, w, h, colors["text"])
+        context = ambient_line("context", colors["muted"])
+        increment = ambient_line("increment", colors["warning"])
+        motion = ambient_line("motion", colors["accent"])
+        # Legacy feedback nodes remain available to the renderer but are not visible.
+        for line in (axis_feedback, step_feedback, context, connectivity):
+            line.node.hidden = True
     for line in (state_label, axis_feedback, step_feedback, axis, value,
                  context, increment, motion, connectivity):
         home.append(line.node)
@@ -460,6 +546,13 @@ def displayio_scene(display, colors=None, bezel_name=None):
         for x in range(4):
             highlight_bitmap[x, y] = 2
         highlight_bitmap[179, y] = 1
+    if bezel_name == "ambient_graphite" and bezel_bitmap is not None:
+        highlight_bitmap.fill(0)
+        highlight_palette.make_transparent(0)
+        for y in range(18):
+            inset = max(0, 6 - min(y, 17-y))
+            for x in range(inset, 180-inset):
+                highlight_bitmap[x, y] = 1
     palettes["focus"] = highlight_palette
     highlight_grid = displayio.TileGrid(highlight_bitmap,
                                         pixel_shader=highlight_palette,
@@ -488,6 +581,32 @@ def displayio_scene(display, colors=None, bezel_name=None):
     menu_footer = _line(displayio, terminalio, 110, 10, 65, 202,
                         colors["muted"], True)
     menu_group.append(menu_footer.node)
+
+    radial_control = None
+    if bezel_name == "ambient_graphite" and bezel_bitmap is not None:
+        from .components import RadialValueControl
+        radial_group = displayio.Group()
+        radial_group.hidden = True
+        radial_bitmap = displayio.Bitmap(240, 240, 3)
+        radial_palette = displayio.Palette(3)
+        radial_palette[0] = 0
+        radial_palette.make_transparent(0)
+        radial_palette[1] = theme.AMBIENT_MATERIAL["graphite"]
+        radial_palette[2] = theme.AMBIENT_MATERIAL["accent"]
+        radial_group.append(displayio.TileGrid(radial_bitmap, pixel_shader=radial_palette))
+        radial_label = _line(displayio, terminalio, 130, 12, 55, 74, colors["muted"], True)
+        radial_value = _line(displayio, terminalio, 140, 30, 50, 105, colors["text"], True, 3)
+        radial_detail = _line(displayio, terminalio, 140, 10, 50, 155, colors["muted"], True)
+        for line in (radial_label, radial_value, radial_detail):
+            radial_group.append(line.node)
+        root.append(radial_group)
+        radial_control = RadialValueControl(radial_bitmap, radial_group,
+                                           radial_label, radial_value, radial_detail)
+
+    preview = None
+    if bezel_name == "ambient_graphite" and bezel_bitmap is not None:
+        preview = _PreviewViewport(displayio, terminalio, colors)
+        root.append(preview.group)
 
     # Keep contact feedback visible over ordinary UI text/highlights. The
     # critical modal is appended afterward and always remains highest priority.
@@ -533,9 +652,12 @@ def displayio_scene(display, colors=None, bezel_name=None):
         "rotor_palette_bank": tuple(rotor_palette_bank),
         "rotor_tile_count": rotor_frame_count,
         "rotor_color": colors["accent"],
+        "ambient_arc": ambient_arc, "ambient_arc_palette": ambient_arc_palette,
         "encoder_marker": encoder_marker, "encoder_trail": encoder_trail,
         "encoder_far_trail": encoder_far_trail,
         "encoder_palettes": palettes["encoder"],
+        "radial_control": radial_control,
+        "preview": preview,
         "nav_group": nav_group,
         "nav_dots": nav_dots,
         "home_group": home, "state_label": state_label,
@@ -560,10 +682,13 @@ def from_config(config, shared_spi=None):
         display = build_gc9a01(config, shared_spi=shared_spi)
     else:
         raise ValueError("round renderer requires a supported display driver")
-    colors = theme.select(config.get("ui_theme", "industrial"))
+    selected_theme = str(config.get("ui_theme", "industrial")).lower()
+    colors = theme.select(selected_theme)
+    selected_bezel = ("ambient_graphite" if selected_theme == "ambient" else
+                      config.get("ui_bezel", bezel_palette.DEFAULT_BEZEL))
     return RoundRenderer(
         display, lambda d: displayio_scene(
-            d, colors, config.get("ui_bezel", bezel_palette.DEFAULT_BEZEL)),
+            d, colors, selected_bezel),
         animations=config.get("ui_animations", True),
         bezel_rotation_enabled=config.get("bezel_rotation_enabled", True),
         bezel_ambient_period_s=config.get("bezel_ambient_period_s", 46.0),
@@ -575,3 +700,56 @@ def from_config(config, shared_spi=None):
         bezel_direction_change_max_s=config.get(
             "bezel_direction_change_max_s", 40.0),
         bezel_frame_rate=config.get("bezel_frame_rate", 24))
+
+
+
+class _PreviewViewport:
+    """Static grid and independently retained simulation marker."""
+    def __init__(self, displayio, terminalio, colors):
+        self.group = displayio.Group()
+        self.group.hidden = True
+        bitmap = displayio.Bitmap(176, 112, 3)
+        palette = displayio.Palette(3)
+        palette.make_transparent(0)
+        palette[1] = colors["separator"]
+        palette[2] = colors["accent"]
+        for x,y,x1,y1,color in preview_segments():
+            dx, dy = abs(x1-x), -abs(y1-y)
+            sx, sy = (1 if x<x1 else -1), (1 if y<y1 else -1)
+            err = dx+dy
+            while True:
+                bitmap[x,y] = color
+                if x == x1 and y == y1:
+                    break
+                e = 2*err
+                if e >= dy:
+                    err += dy
+                    x += sx
+                if e <= dx:
+                    err += dx
+                    y += sy
+        self.group.append(displayio.TileGrid(bitmap, pixel_shader=palette, x=32,y=62))
+        marker = displayio.Bitmap(5,5,2)
+        marker.fill(1)
+        mp = displayio.Palette(2)
+        mp.make_transparent(0)
+        mp[1] = colors["text"]
+        self.marker = displayio.TileGrid(marker, pixel_shader=mp)
+        self.group.append(self.marker)
+        title = _line(displayio, terminalio, 140, 12, 50, 43, colors["text"], True)
+        title.set_text("SAFE SIMULATION")
+        self.group.append(title.node)
+        self.detail = _line(displayio, terminalio, 140, 12, 50, 181, colors["muted"], True)
+        self.group.append(self.detail.node)
+
+    def update(self, position):
+        x,y = preview_marker(position)
+        changed = self.group.hidden or self.marker.x != x+30 or self.marker.y != y+60
+        self.group.hidden = False
+        self.marker.x, self.marker.y = x+30,y+60
+        return self.detail.set_text("DEMO X {:+.3f}".format(position)) or changed
+
+    def hide(self):
+        changed = not self.group.hidden
+        self.group.hidden = True
+        return changed

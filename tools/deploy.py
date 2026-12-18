@@ -28,6 +28,7 @@ PROFILE_DEPENDENCIES = {
 }
 SECRET_MARKERS = ("PASSWORD", "SECRET", "TOKEN", "KEY")
 WIFI_CREDENTIALS = {"CIRCUITPY_WIFI_SSID", "CIRCUITPY_WIFI_PASSWORD"}
+OPTIONAL_LOCAL_SETTINGS = {"CIRCUITPY_WEB_API_PASSWORD", "CIRCUITPY_WEB_API_PORT"}
 RETIRED_MANAGED_PATHS = frozenset(("boot.py",))
 DISKUTIL_TIMEOUT = 3
 MACOS_RECOVERY_COMMAND = (
@@ -196,6 +197,9 @@ def reconcile(template_path, local_path, device_path, apply_local=False,
     result = {}
     actions = []
     all_keys = order + [key for key in device_order if key not in template]
+    all_keys += [key for key in local if key in OPTIONAL_LOCAL_SETTINGS
+                 and key not in all_keys and
+                 (apply_secrets if is_secret(key) else apply_local)]
     # Migrate only known incorrect XIAO defaults; do not overwrite custom
     # device values, board-specific mappings, or credentials.
     selected_board = (device.get("MPG_BOARD_PROFILE") or
@@ -232,7 +236,7 @@ def reconcile(template_path, local_path, device_path, apply_local=False,
         result[key] = value
         actions.append((action, key))
     for key in local:
-        if key not in template and key not in device:
+        if key not in template and key not in device and key not in OPTIONAL_LOCAL_SETTINGS:
             raise DeployError("repo-local setting is not in schema: {}".format(key))
     validate_profiles(result)
     return result, all_keys, actions
