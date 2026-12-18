@@ -971,6 +971,21 @@ class RoundRenderer:
             self._home_signature(state)
             if model["screen"] == "HOME" else None)
         theme_changed = self._apply_page_theme(model.get("active_page", "HOME"))
+        if self._ambient_material and not self._bezel_alarm_active:
+            base = bezel_palette.PALETTES["ambient_graphite"]
+            draft = model.get("radial_value")
+            intensity = draft["value"] if draft and not model.get("overlay") else model.get("ambient_illumination", 20)
+            # At 20 percent preserve the approved generated palette exactly.
+            # Above 20 interpolate toward the accent; below it toward recess.
+            target = theme.AMBIENT_MATERIAL["accent" if intensity > 20 else "recess"]
+            fraction = (intensity - 20) / 80 if intensity > 20 else (20 - intensity) / 20
+            adjusted = list(base)
+            for index in range(11, 16):
+                color = base[index]
+                adjusted[index] = sum(int(((color >> shift) & 255) * (1 - fraction)
+                                          + ((target >> shift) & 255) * fraction) << shift
+                                      for shift in (16, 8, 0))
+            theme_changed = self._apply_bezel_palette(adjusted) or theme_changed
         nav_changed = self._navigation(model)
         if model.get("overlay") and self._nav_visible:
             self.nav_group.hidden = True
