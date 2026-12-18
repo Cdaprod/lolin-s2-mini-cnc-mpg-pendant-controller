@@ -769,7 +769,11 @@ class RoundRenderer:
                 x = 67 + (106 * i) // max(1, count - 1)
                 y = 120 - int(math.sqrt(max(0, 108 * 108 - (x - 120) ** 2)))
                 node.x, node.y = x - 3, y - 3
-                palette[1] = 0xFFFFFF if i == current else 0x667176
+                if self._ambient_material:
+                    node.hidden = i != current
+                    palette[1] = theme.AMBIENT_MATERIAL["accent"]
+                else:
+                    palette[1] = 0xFFFFFF if i == current else 0x667176
         self.nav_group.hidden = False
         self._nav_visible = True
         self._nav_until = time.monotonic() + 1.6
