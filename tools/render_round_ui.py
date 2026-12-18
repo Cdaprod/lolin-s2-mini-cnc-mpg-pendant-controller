@@ -161,11 +161,10 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
             draw_rotor_segments(im, c, 0.0)
         d = ImageDraw.Draw(im)
         for i in range(4):
-            if skin == "ambient" and i != page:
-                continue
             x = 67 + (106 * i) // 3
             y = 120 - int(math.sqrt(108 * 108 - (x - 120) ** 2))
-            fill = (theme.AMBIENT_MATERIAL["accent"] if skin == "ambient" else
+            fill = ((theme.AMBIENT_MATERIAL["accent"] if i == page else
+                     theme.AMBIENT_MATERIAL["graphite"]) if skin == "ambient" else
                     (0xFFFFFF if i == page else 0x667176))
             d.ellipse((x-3, y-3, x+3, y+3), fill=rgb(fill))
         if name == "HOME" and skin == "ambient":
