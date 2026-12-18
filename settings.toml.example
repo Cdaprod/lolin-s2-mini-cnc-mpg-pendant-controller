@@ -144,12 +144,12 @@ MPG_DISPLAY_RESET_PIN=""
 MPG_DISPLAY_BACKLIGHT_PIN="D6"
 MPG_DISPLAY_TOUCH_SDA_PIN="D4"
 MPG_DISPLAY_TOUCH_SCL_PIN="D5"
-# Theme: industrial, ice, amber or spectrum
-MPG_UI_THEME="industrial"
-MPG_UI_BEZEL="cyan_reactor"
+# Theme: ambient, industrial, ice, amber or spectrum
+MPG_UI_THEME="ambient"
+MPG_UI_BEZEL="ambient_graphite"
 MPG_UI_ANIMATIONS="true"
 # The outer bezel rotor is visual feedback only; it does not authorize motion.
-MPG_BEZEL_ROTATION_ENABLED=true
+MPG_BEZEL_ROTATION_ENABLED=false
 MPG_BEZEL_AMBIENT_PERIOD_S=54
 MPG_BEZEL_ENCODER_GAIN=0.04
 MPG_BEZEL_MAX_SPEED_RAD_S=0.35
