@@ -134,7 +134,7 @@ class AssetPipelineTests(unittest.TestCase):
 
     def test_all_production_bezels_are_240px_4bpp_and_transparent(self):
         manifest = json.loads((ASSETS / "manifest.json").read_text())
-        self.assertEqual(len(manifest["themes"]), 12)
+        self.assertEqual(len(manifest["themes"]), 13)
         self.assertEqual(manifest["sprite_assets"][0]["bytes"], 648)
         self.assertEqual(manifest["sprite_assets"][1]["bytes"], 48672)
         self.assertEqual((ASSETS / "runtime" / "orbit_phases.4bpp").stat().st_size,
@@ -164,7 +164,34 @@ class AssetPipelineTests(unittest.TestCase):
             self.assertEqual(int(alpha[radius < 87].max()), 0)
             self.assertEqual(int(alpha[radius > 119].max()), 0)
             self.assertEqual(len(bezel_palette.PALETTES[name]), 16)
-        self.assertEqual(len(names), 12)
+        self.assertEqual(len(names), 13)
+
+    def test_ambient_material_matches_committed_runtime_and_preview(self):
+        import numpy as np
+        from PIL import Image
+        from src.display.round_ui.geometry import RoundLayout
+        rgba, packed, palette = generate_hud_bezels.render_ambient(8)
+        self.assertEqual(len(packed), 28800)
+        self.assertEqual(tuple(palette), bezel_palette.PALETTES["ambient_graphite"])
+        self.assertEqual(packed, (ASSETS / "runtime" /
+                                  "ambient_graphite.4bpp").read_bytes())
+        with Image.open(ASSETS / "development" / "ambient_graphite.png") as preview:
+            self.assertEqual(preview.convert("RGBA").tobytes(), rgba.tobytes())
+        data = np.frombuffer(packed, dtype=np.uint8)
+        indices = np.empty(240 * 240, dtype=np.uint8)
+        indices[0::2], indices[1::2] = data & 15, data >> 4
+        indices = indices.reshape(240, 240)
+        colors = np.array([(v >> 16 & 255, v >> 8 & 255, v & 255)
+                           for v in palette], dtype=np.uint8)
+        pixels = np.asarray(rgba)
+        np.testing.assert_array_equal(pixels[:, :, :3], colors[indices])
+        np.testing.assert_array_equal(pixels[:, :, 3],
+                                      np.where(indices == 0, 0, 255))
+        y, x = np.indices(indices.shape)
+        radius = np.hypot(x - 120, y - 120)
+        self.assertTrue(np.all(indices[radius < RoundLayout.AMBIENT_INNER_RADIUS] == 0))
+        self.assertTrue(np.all(indices[radius > RoundLayout.AMBIENT_OUTER_RADIUS] == 0))
+        self.assertGreater(len(np.unique(indices)), 3)
 
     def test_segmented_bezel_keeps_its_arc_gaps_dark(self):
         """Glow must not merge precision strokes into a solid annulus."""
@@ -237,7 +264,7 @@ class AssetPipelineTests(unittest.TestCase):
         files = deploy.runtime_files()
         bezels = [path for path in files
                   if path.startswith("assets/round_hud/")]
-        self.assertEqual(len(bezels), 14)
+        self.assertEqual(len(bezels), 15)
         self.assertTrue(all(path.endswith(".4bpp") for path in bezels))
         self.assertFalse(deploy.managed_path(
             "assets/round_hud/development/cyan_reactor.png"))
