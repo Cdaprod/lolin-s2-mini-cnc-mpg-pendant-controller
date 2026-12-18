@@ -1,6 +1,7 @@
 """Retained, allocation-conscious components for the round instrument UI."""
 
 from . import theme
+from .geometry import RoundLayout
 
 _UNSET = object()
 
@@ -123,6 +124,48 @@ class ConnectivityGlyphs:
         return self.text.set("NET{}  SD{}  MENU".format(
             "+" if wifi else "-", "+" if storage else "-"
         ))
+
+
+class RadialValueControl:
+    """Retained arc bitmap; palette indices 0 transparent, 1 track, 2 active."""
+
+    def __init__(self, bitmap, group, label_line, value_line, detail_line):
+        self.bitmap = bitmap
+        self.group = group
+        self.label = TextComponent(label_line)
+        self.value = TextComponent(value_line)
+        self.detail = TextComponent(detail_line)
+        self.points = RoundLayout.radial_value_points(0)
+        self.active_count = None
+        self.group.hidden = True
+
+    def update(self, label, value, minimum=0, maximum=100, unit="%", detail=""):
+        if maximum <= minimum:
+            raise ValueError("invalid radial value range")
+        value = max(minimum, min(maximum, value))
+        fraction = (value - minimum) / (maximum - minimum)
+        count = 0 if fraction == 0 else int(fraction * (len(self.points) - 1)) + 1
+        changed = self.group.hidden
+        self.group.hidden = False
+        if count != self.active_count:
+            for index, (x, y, _) in enumerate(self.points):
+                if self.active_count is not None and (index < count) == (index < self.active_count):
+                    continue
+                color = 2 if index < count else 1
+                for dy in range(-2, 3):
+                    for dx in range(-2, 3):
+                        if dx * dx + dy * dy <= 4:
+                            self.bitmap[x + dx, y + dy] = color
+            self.active_count = count
+            changed = True
+        changed = self.label.set(label) or changed
+        changed = self.value.set("{}{}".format(value, unit)) or changed
+        return self.detail.set(detail) or changed
+
+    def hide(self):
+        changed = not self.group.hidden
+        self.group.hidden = True
+        return changed
 
 
 class MenuHighlight:
