@@ -179,9 +179,9 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
                     (0xFFFFFF if i == page else 0x667176))
             d.ellipse((x-3, y-3, x+3, y+3), fill=rgb(fill))
         if name == "HOME" and skin == "ambient":
-            labels = {"state": ("READY", "success"), "axis": ("AXIS X", "accent"),
-                      "dro": ("+124.520", "text"), "context": ("WPOS  mm", "muted"),
-                      "increment": ("X10", "warning"), "motion": ("HOLD TO JOG", "accent")}
+            labels = {"state": ("", "success"), "axis": ("AXIS X", "accent"),
+                      "dro": ("+124.520", "text"), "context": ("", "muted"),
+                      "increment": ("X10  mm", "warning"), "motion": ("", "accent")}
             for key, (x, y, w, h, role) in RoundLayout.ambient_home_rows().items():
                 size, scale, _ = RoundLayout.AMBIENT_TYPE[role]
                 face = ImageFont.truetype(str(bold_source if scale > 1 else regular_source), size)

@@ -1035,18 +1035,36 @@ class RoundRenderer:
             state_color = colors["accent"]
         else:
             state_color = colors["success"]
+        if self._ambient_material:
+            # A single contextual status line, rather than duplicate banners.
+            state_text = ""
         changed = self.state_label.set(state_text) or changed
         changed = self.state_label.set_color(state_color) or changed
         changed = self.axis.update(
-            selected_axis, coordinates.get(selected_axis), state.coordinate_mode,
+            selected_axis, (None if self._ambient_material and state.connection_state != "connected" else coordinates.get(selected_axis)), state.coordinate_mode,
             "mm",
         ) or changed
-        changed = self.increment.update(model["resolution_selector"]) or changed
+        increment = model["resolution_selector"]
+        if self._ambient_material:
+            increment = "{}  mm".format(increment)
+        changed = self.increment.update(increment) or changed
         controller = state.connection_state == "connected"
-        changed = self.motion.update(
-            model["jog_hold"], model["jog_armed"], model["mpg_activity"],
-            controller, link if wireless else None, colors,
-        ) or changed
+        if self._ambient_material:
+            if not controller:
+                status = "OFFLINE"
+            elif model["jog_hold"] and not model["jog_armed"]:
+                status = "MOTION INHIBITED"
+            elif state.machine_state in ("alarm", "estop", "hold"):
+                status = state.machine_state.upper()
+            else:
+                status = ""
+            changed = self.motion.text.set(status) or changed
+            changed = self.motion.text.set_color(colors["warning"]) or changed
+        else:
+            changed = self.motion.update(
+                model["jog_hold"], model["jog_armed"], model["mpg_activity"],
+                controller, link if wireless else None, colors,
+            ) or changed
         wifi = getattr(state, "wifi_state", "DISABLED") in (
             "CONNECTED", "connected"
         )

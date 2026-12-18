@@ -1219,3 +1219,11 @@ class AmbientPaletteAllocationTests(unittest.TestCase):
             blue = [color & 255 for color in face]
             self.assertEqual(blue, sorted(blue))
             self.assertLessEqual(max(b-a for a,b in zip(blue, blue[1:])), 12)
+
+
+class AmbientHomeCompositionTests(unittest.TestCase):
+    def test_combined_increment_fits_ambient_row(self):
+        from src.display.round_ui.geometry import RoundLayout
+        x, y, width, height, role = RoundLayout.ambient_home_rows()["increment"]
+        self.assertGreaterEqual(width, 80)
+        self.assertGreaterEqual(height, 12)

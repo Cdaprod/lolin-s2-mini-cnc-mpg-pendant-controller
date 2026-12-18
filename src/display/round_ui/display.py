@@ -479,9 +479,9 @@ def displayio_scene(display, colors=None, bezel_name=None):
         context = ambient_line("context", colors["muted"])
         increment = ambient_line("increment", colors["warning"])
         motion = ambient_line("motion", colors["accent"])
-        # Keep transient selector feedback and connectivity outside primary rows.
-        axis_feedback.node.y = 38
-        step_feedback.node.y = 38
+        # Legacy feedback nodes remain available to the renderer but are not visible.
+        for line in (axis_feedback, step_feedback, context, connectivity):
+            line.node.hidden = True
     for line in (state_label, axis_feedback, step_feedback, axis, value,
                  context, increment, motion, connectivity):
         home.append(line.node)
