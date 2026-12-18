@@ -19,6 +19,8 @@ from src.display.round_ui.rotor import (BEZEL_ARC_HALF_LENGTH,
                                         BEZEL_TRACK_RADIUS,
                                         BEZEL_SEGMENT_COUNT)
 
+from src.display.round_ui.theme import AMBIENT_MATERIAL
+
 ROOT = Path(__file__).resolve().parents[1]
 SIZE = 240
 SCALE = 8
@@ -308,6 +310,60 @@ def render(theme, supersample=8):
     device_rgba[:,:,3]=np.where(chosen==0,0,255)
     rgba=Image.fromarray(device_rgba,"RGBA")
     return rgba,packed,palette
+
+
+def render_ambient(supersample=8):
+    """Render a graphite annulus using the approved material tokens.
+
+    Return the same RGBA, packed 4bpp and RGB888 palette contract as render().
+    The center remains transparent for telemetry; index zero is reserved.
+    """
+    m = AMBIENT_MATERIAL
+    def rgb(value):
+        return np.array([(value >> 16) & 255, (value >> 8) & 255,
+                         value & 255], dtype=np.float32)
+    outer, recess, graphite, highlight, illumination = (
+        rgb(m[key]) for key in ("outer", "recess", "graphite",
+                                "directional_highlight", "illumination"))
+    def mix(a, b, t):
+        return a + (b - a) * t
+    palette = [0, m["outer"], m["recess"]]
+    palette += [_rgb(mix(recess, graphite, t)) for t in (.25, .5, .75, 1)]
+    palette += [_rgb(mix(graphite, highlight, t)) for t in (.25, .5, .75, 1)]
+    palette += [_rgb(mix(recess, illumination, t)) for t in (.2, .4, .6, .8, 1)]
+    hi = SIZE * supersample
+    x = (np.arange(hi, dtype=np.float32) + .5) / supersample - CENTER
+    xx, yy = np.meshgrid(x, x)
+    radius = np.hypot(xx, yy)
+    direction = np.clip((-xx - yy) / (np.maximum(radius, 1) * math.sqrt(2)), 0, 1)
+    bevel = m["bevel_px"]
+    field = np.broadcast_to(recess, (hi, hi, 3)).copy()
+    falloff = np.clip(1 - (radius - INNER) / (OUTER - INNER), 0, 1)
+    glow = falloff ** (1 + m["falloff_percent"] / 100)
+    field += (illumination - recess) * (glow * m["illumination_percent"] / 100)[..., None]
+    edge = (radius >= OUTER - bevel) & (radius <= OUTER)
+    field[edge] = graphite + (highlight - graphite) * direction[edge, None]
+    lip = (radius >= INNER) & (radius < INNER + bevel)
+    field[lip] = outer + (recess - outer) * ((radius[lip] - INNER) / bevel)[:, None]
+    native = np.asarray(Image.fromarray(np.uint8(field), "RGB").resize(
+        (SIZE, SIZE), Image.Resampling.LANCZOS), dtype=np.int32)
+    colors = np.array([rgb(v) for v in palette], dtype=np.int32)
+    chosen = np.ones((SIZE, SIZE), dtype=np.uint8)
+    best = np.full((SIZE, SIZE), 3 * 256 ** 2, dtype=np.int32)
+    for index in range(1, 16):
+        diff = native - colors[index]
+        err = np.sum(diff * diff, axis=2)
+        update = err < best
+        chosen[update] = index
+        best = np.where(update, err, best)
+    y, x = np.indices((SIZE, SIZE))
+    radius = np.hypot(x - CENTER, y - CENTER)
+    chosen[(radius < INNER) | (radius > OUTER)] = 0
+    rgba = np.empty((SIZE, SIZE, 4), dtype=np.uint8)
+    rgba[:, :, :3] = colors[chosen]
+    rgba[:, :, 3] = np.where(chosen == 0, 0, 255)
+    packed = (chosen[:, 0::2] | (chosen[:, 1::2] << 4)).tobytes()
+    return Image.fromarray(rgba, "RGBA"), packed, palette
 
 
 def _write_palette_module(palettes,path):
