@@ -14,6 +14,28 @@ class RoundLayout:
     SAFE_RADIUS = 104
     MODAL = (25, 73, 190, 94)
 
+    # Use deployed BDF strikes; sizes describe actual glyphs, not box height.
+    AMBIENT_TYPE = {
+        "primary": (24, 3, 30),
+        "heading": (14, 2, 20),
+        "axis": (14, 2, 20),
+        "selection": (12, 1, 12),
+        "increment": (12, 1, 12),
+        "secondary": (10, 1, 10),
+    }
+
+    @classmethod
+    def ambient_home_rows(cls):
+        """Shared centered text boxes: x, y, width, height, font role."""
+        return {
+            "state": (70, 49, 100, 10, "secondary"),
+            "axis": (85, 67, 70, 20, "axis"),
+            "dro": (38, 93, 164, 30, "primary"),
+            "context": (75, 128, 90, 10, "secondary"),
+            "increment": (75, 145, 90, 12, "increment"),
+            "motion": (55, 164, 130, 12, "selection"),
+        }
+
     @classmethod
     def content_rows(cls):
         """Critical HOME regions, ordered by glance hierarchy."""
