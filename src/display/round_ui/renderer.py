@@ -1070,11 +1070,16 @@ class RoundRenderer:
             window_start = menu_window_start(
                 selected, len(items), len(self.menu))
             visible_items = items[window_start:window_start + len(self.menu)]
+            ambient_explorer = self._ambient_material and model.get("screen") in ("EXPLORER", "JOB_BROWSER", "JOBS")
+            if ambient_explorer and items:
+                window_start = selected - 2
+                visible_items = tuple(items[i] if 0 <= i < len(items) else ("", False)
+                                      for i in range(window_start, window_start + 5))
             changed = self.menu_title.set(overlay[0] if safety_banner else model["title"]) or changed
             separator_count = max(0, min(len(self.menu_separators),
                                          len(visible_items) - 1))
             for index, separator in enumerate(self.menu_separators):
-                hidden = index >= separator_count
+                hidden = ambient_explorer or index >= separator_count
                 if separator.hidden != hidden:
                     separator.hidden = hidden
                     changed = True
@@ -1084,7 +1089,7 @@ class RoundRenderer:
                 text = ""
                 if index < len(visible_items):
                     text = visible_items[index][0]
-                    if not visible_items[index][1]:
+                    if text and not visible_items[index][1]:
                         text += "  -"
                 elif not visible_items and index == len(self.menu) // 2:
                     text = empty_state[0]
@@ -1100,9 +1105,11 @@ class RoundRenderer:
                                  self.menu_colors[1])
                 elif not visible_items:
                     row_color = self.menu_colors[1]
+                if ambient_explorer and visible_items and index != 2:
+                    row_color = colors["muted"]
                 if model.get("details") and index < len(visible_items):
                     detail_index = window_start + index
-                    if detail_index < len(model["details"]):
+                    if 0 <= detail_index < len(model["details"]):
                         label, value = model["details"][detail_index]
                         semantic_color = _detail_status_color(
                             label, value, colors)
