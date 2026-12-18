@@ -329,12 +329,16 @@ def render_ambient(supersample=8):
                                 "directional_highlight", "illumination"))
     def mix(a, b, t):
         return a + (b - a) * t
-    # Reserve nine shades for the continuous face, five for the bevel,
-    # and the final shade for the illuminated center. No spatial dithering.
-    palette = [0] + [_rgb(mix(outer, recess, i / 8)) for i in range(9)]
+    # Sample one continuous optical profile; no isolated center color.
+    stop = max(.01, min(.99, m["falloff_percent"] / 100))
+    def optical(t):
+        # A broad smooth radial gradient with the approved falloff controlling curvature.
+        glow = t ** (1 + stop)
+        return mix(outer, recess, t) + (illumination - recess) * (
+            glow * m["illumination_percent"] / 100)
+    palette = [0] + [_rgb(optical(i / 10)) for i in range(11)]
     palette += [_rgb(mix(recess, graphite, t)) for t in (.5, 1)]
-    palette += [_rgb(mix(graphite, highlight, t)) for t in (.33, .66, 1)]
-    palette += [_rgb(mix(recess, illumination, m["illumination_percent"] / 100))]
+    palette += [_rgb(mix(graphite, highlight, t)) for t in (.5, 1)]
     hi = SIZE * supersample
     x = (np.arange(hi, dtype=np.float32) + .5) / supersample - CENTER
     xx, yy = np.meshgrid(x, x)
@@ -343,12 +347,7 @@ def render_ambient(supersample=8):
     bevel = m["bevel_px"]
     field = np.broadcast_to(recess, (hi, hi, 3)).copy()
     falloff = np.clip(1 - radius / (outer_radius - bevel), 0, 1)
-    # The approved falloff is an intermediate radial stop, not an exponent.
-    stop = max(.01, min(.99, m["falloff_percent"] / 100))
-    glow = np.interp(falloff, (0, 1 - stop, 1), (0, .2, 1)).astype(np.float32)
-    glow = glow * glow * (3 - 2 * glow)
-    field = outer + (recess - outer) * np.sqrt(falloff)[..., None]
-    field += (illumination - recess) * (glow * m["illumination_percent"] / 100)[..., None]
+    field = optical(np.sqrt(falloff)[..., None])
     edge = (radius >= outer_radius - bevel) & (radius <= outer_radius)
     depth = np.clip((outer_radius - radius[edge]) / bevel, 0, 1)
     profile = np.maximum(0, np.sin(np.pi * depth)) ** .7
@@ -363,7 +362,7 @@ def render_ambient(supersample=8):
     for index in range(1, 16):
         diff = native - colors[index]
         err = np.sum(diff * diff, axis=2)
-        update = err < best
+        update = (err < best)
         chosen[update] = index
         best = np.where(update, err, best)
     y, x = np.indices((SIZE, SIZE))

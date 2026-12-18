@@ -108,21 +108,25 @@ MACHINE_COLORS = {
 
 
 def ambient_palette_at(base, intensity):
-    """Adjust the optical face, preserving the directional bevel (10–14)."""
+    """Adjust the continuous face (1–11), preserving bevel (12–15)."""
     intensity = max(0, min(100, intensity))
     if intensity == 20:
         return tuple(base)
     result = list(base)
-    fraction = (intensity - 20) / 80 if intensity > 20 else (20 - intensity) / 20
-    target = AMBIENT_MATERIAL["illumination" if intensity > 20 else "outer"]
-    for index in tuple(range(1, 10)) + (15,):
-        weight = fraction * (1 if index == 15 else (index - 1) / 8)
-        result[index] = sum(int(((base[index] >> shift) & 255) * (1 - weight)
-                                + ((target >> shift) & 255) * weight) << shift
-                            for shift in (16, 8, 0))
+    m = AMBIENT_MATERIAL
+    stop = max(.01, min(.99, m["falloff_percent"] / 100))
+    for index in range(1, 12):
+        t = (index - 1) / 10
+        weight = t ** (1 + stop) * (intensity - 20) / 100
+        result[index] = sum(max(0, min(255, round(
+            ((base[index] >> shift) & 255) + weight *
+            (((m["illumination"] >> shift) & 255) -
+             ((m["recess"] >> shift) & 255))))) << shift
+            for shift in (16, 8, 0))
     return tuple(result)
 
 
-AMBIENT_ALARM_PALETTE = (0, 0x080203, 0x0C0304, 0x100405, 0x140506,
-                         0x180607, 0x1C0708, 0x200809, 0x24090A, 0x280A0B,
-                         0x700D16, 0x90121C, 0xB01825, 0xD02030, 0xFF4057, 0x300B0D)
+AMBIENT_ALARM_PALETTE = (0, 0x080203, 0x0B0304, 0x0E0405, 0x110506,
+                         0x140607, 0x170708, 0x1A0809, 0x1D090A, 0x200A0B,
+                         0x230B0C, 0x260C0D, 0x700D16, 0x90121C,
+                         0xD02030, 0xFF4057)

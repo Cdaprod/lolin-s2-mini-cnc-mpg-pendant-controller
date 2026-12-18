@@ -519,7 +519,7 @@ class RoundRendererTests(unittest.TestCase):
             alarm = list(renderer._bezel_palette)
             self.assertEqual(alarm[0], base[0])
             self.assertNotEqual(alarm, list(base))
-            self.assertEqual(alarm[14], 0xFF4057)
+            self.assertEqual(alarm[15], 0xFF4057)
             self.assertEqual(tuple(alarm), theme.AMBIENT_ALARM_PALETTE)
             for page in pages:
                 renderer._apply_page_theme(page)
@@ -1198,14 +1198,24 @@ class AmbientPaletteAllocationTests(unittest.TestCase):
         self.assertEqual(theme.ambient_palette_at(base, 20), tuple(base))
         for intensity in (0, 50, 100):
             adjusted = theme.ambient_palette_at(base, intensity)
-            self.assertEqual(adjusted[10:15], tuple(base[10:15]))
+            self.assertEqual(adjusted[12:16], tuple(base[12:16]))
             self.assertEqual(adjusted[0], 0)
-            self.assertNotEqual(adjusted[15], base[15])
+            self.assertNotEqual(adjusted[11], base[11])
 
     def test_alarm_keeps_face_dark_and_bevel_red(self):
         from src.display.round_ui import theme
         colors = theme.AMBIENT_ALARM_PALETTE
         self.assertEqual(len(colors), 16)
         self.assertEqual(colors[0], 0)
-        self.assertLess(max(colors[i] >> 16 for i in range(1, 10)),
-                        min(colors[i] >> 16 for i in range(10, 15)))
+        self.assertLess(max(colors[i] >> 16 for i in range(1, 12)),
+                        min(colors[i] >> 16 for i in range(12, 16)))
+
+
+    def test_face_has_progressive_blue_channels(self):
+        from src.display.round_ui import theme, bezel_palette
+        for intensity in (0, 20, 50, 100):
+            face = theme.ambient_palette_at(
+                bezel_palette.PALETTES["ambient_graphite"], intensity)[1:12]
+            blue = [color & 255 for color in face]
+            self.assertEqual(blue, sorted(blue))
+            self.assertLessEqual(max(b-a for a,b in zip(blue, blue[1:])), 12)
