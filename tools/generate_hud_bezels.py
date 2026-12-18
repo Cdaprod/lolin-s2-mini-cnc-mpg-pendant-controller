@@ -352,8 +352,15 @@ def render_ambient(supersample=8):
     profile = np.sin(np.pi * depth) ** .7
     field[edge] = recess + (graphite - recess) * profile[:, None]
     field[edge] += (highlight - graphite) * (profile * direction[edge])[:, None]
+    # A shallow inner shadow gives the transparent telemetry face a recessed edge.
+    # Keep the center transparent and reuse the existing indexed material colors.
+    shoulder = (radius >= inner + bevel) & (radius < inner + bevel + 8)
+    shoulder_t = (radius[shoulder] - inner - bevel) / 8
+    shadow = (1 - shoulder_t) ** 2
+    field[shoulder] += (outer - recess) * (.65 * shadow)[:, None]
     lip = (radius >= inner) & (radius < inner + bevel)
-    field[lip] = outer + (recess - outer) * ((radius[lip] - inner) / bevel)[:, None]
+    lip_t = (radius[lip] - inner) / bevel
+    field[lip] = outer + (recess - outer) * (lip_t * lip_t * .45)[:, None]
     native = np.asarray(Image.fromarray(np.uint8(field), "RGB").resize(
         (SIZE, SIZE), Image.Resampling.LANCZOS), dtype=np.int32)
     colors = np.array([rgb(v) for v in palette], dtype=np.int32)
