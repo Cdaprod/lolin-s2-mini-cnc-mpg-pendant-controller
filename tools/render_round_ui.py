@@ -218,7 +218,9 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
                 y = 62 + row * 22
                 if ambient_explorer and row == 2:
                     d.rectangle((30, 58 + row * 22, 209, 75 + row * 22),
-                                fill=rgb(c["panel"]), outline=rgb(c["focus_border"]))
+                                fill=rgb(c["panel"]))
+                    d.line((38, 74 + row * 22, 201, 74 + row * 22), fill=rgb(c["focus_border"]))
+                    d.line((54, 75 + row * 22, 185, 75 + row * 22), fill=rgb(c["accent"]))
                 elif row == focus - start:
                     d.rounded_rectangle((30, y-4, 210, y+17), radius=5,
                                         fill=rgb(c["panel"]), outline=rgb(c.get("focus_border", c["muted"])), width=1)
@@ -303,9 +305,16 @@ radial = Image.open(ASSET_ROOT / "development" / "ambient_graphite.png").convert
 face = Image.new("RGBA", radial.size, rgb(theme.AMBIENT_MATERIAL["outer"]))
 face.alpha_composite(radial)
 draw = ImageDraw.Draw(face)
-for x, y, active in RoundLayout.radial_value_points(75):
-    color = theme.AMBIENT_MATERIAL["accent" if active else "graphite"]
-    draw.ellipse((x-2, y-2, x+2, y+2), fill=rgb(color))
+points = RoundLayout.radial_value_points(75, segments=361)
+for active_pass in (False, True):
+    for x, y, active in points:
+        if active_pass and not active:
+            continue
+        color = theme.AMBIENT_MATERIAL["accent" if active_pass else "graphite"]
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                if dx * dx + dy * dy <= 4:
+                    draw.point((x+dx, y+dy), fill=rgb(color))
 draw.text((120, 80), "BRIGHTNESS", anchor="mm", font=font, fill="#A0ADB7")
 draw.text((120, 120), "75%", anchor="mm", font=large, fill="#F4F7F8")
 draw.text((120, 160), "DESIGN PREVIEW", anchor="mm", font=small, fill="#A0ADB7")

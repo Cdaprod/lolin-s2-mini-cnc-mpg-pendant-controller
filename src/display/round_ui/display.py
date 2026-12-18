@@ -520,12 +520,10 @@ def displayio_scene(display, colors=None, bezel_name=None):
         highlight_bitmap[179, y] = 1
     if bezel_name == "ambient_graphite" and bezel_bitmap is not None:
         highlight_bitmap.fill(0)
-        for x in range(180):
-            highlight_bitmap[x, 0] = 1
-            highlight_bitmap[x, 17] = 1
-        for y in range(1, 17):
-            highlight_bitmap[0, y] = 1
-            highlight_bitmap[179, y] = 1
+        for x in range(8, 172):
+            highlight_bitmap[x, 16] = 1
+        for x in range(24, 156):
+            highlight_bitmap[x, 17] = 2
     palettes["focus"] = highlight_palette
     highlight_grid = displayio.TileGrid(highlight_bitmap,
                                         pixel_shader=highlight_palette,

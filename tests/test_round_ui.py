@@ -1169,3 +1169,12 @@ class AmbientCoordinateGeometryTests(unittest.TestCase):
                                 for a,b,c,d in strokes for x,y in ((a,b),(c,d))))
         self.assertNotEqual(coordinate_strokes("+24.800"), coordinate_strokes("-24.800"))
         self.assertNotEqual(coordinate_strokes("+24.800"), coordinate_strokes("+24.801"))
+
+
+class AmbientContinuousArcTests(unittest.TestCase):
+    def test_dense_arc_has_no_sample_gaps(self):
+        from src.display.round_ui.geometry import RoundLayout
+        points = RoundLayout.radial_value_points(75, segments=361)
+        self.assertTrue(all(max(abs(a[0]-b[0]), abs(a[1]-b[1])) <= 1
+                            for a,b in zip(points, points[1:])))
+        self.assertEqual(sum(p[2] for p in points), 271)

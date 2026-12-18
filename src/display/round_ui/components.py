@@ -136,7 +136,7 @@ class RadialValueControl:
         self.label = TextComponent(label_line)
         self.value = TextComponent(value_line)
         self.detail = TextComponent(detail_line)
-        self.points = RoundLayout.radial_value_points(0)
+        self.points = RoundLayout.radial_value_points(0, segments=361)
         self.active_count = None
         self.group.hidden = True
 
@@ -149,14 +149,19 @@ class RadialValueControl:
         changed = self.group.hidden
         self.group.hidden = False
         if count != self.active_count:
+            # Repaint track then active prefix: overlapping samples must not
+            # erase the active endpoint when decreasing a value.
             for index, (x, y, _) in enumerate(self.points):
-                if self.active_count is not None and (index < count) == (index < self.active_count):
-                    continue
-                color = 2 if index < count else 1
+                color = 1
                 for dy in range(-2, 3):
                     for dx in range(-2, 3):
                         if dx * dx + dy * dy <= 4:
                             self.bitmap[x + dx, y + dy] = color
+            for x, y, _ in self.points[:count]:
+                for dy in range(-2, 3):
+                    for dx in range(-2, 3):
+                        if dx * dx + dy * dy <= 4:
+                            self.bitmap[x + dx, y + dy] = 2
             self.active_count = count
             changed = True
         changed = self.label.set(label) or changed
