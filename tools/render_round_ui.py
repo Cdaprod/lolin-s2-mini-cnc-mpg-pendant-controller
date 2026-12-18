@@ -142,12 +142,13 @@ def draw_rotor_segments(image, colors, angle):
                         pixels[px, py] = rgb(color)
 
 
-for skin in ("industrial", "ice", "amber", "spectrum"):
+for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
     # Retain per-theme previews for color regression; also publish a page-
     # accurate composite showing the palette chosen by physical selector.
     c = theme.select(skin)
-    page_bezel = load_runtime_bezel(
-        ARGS.bezel, theme.PAGE_BEZEL_PALETTES[skin])
+    page_bezel = (Image.open(ASSET_ROOT / "development" / "ambient_graphite.png").convert("RGBA")
+                  if skin == "ambient" else load_runtime_bezel(
+                      ARGS.bezel, theme.PAGE_BEZEL_PALETTES[skin]))
     for name in names:
         screen = screens[name]
         base = Image.new("RGBA", (240, 240), rgb(c["background"]) + (255,))
@@ -155,7 +156,8 @@ for skin in ("industrial", "ice", "amber", "spectrum"):
         d = ImageDraw.Draw(im)
         # Four physical top-level page positions; no pager at idle in firmware.
         page = {"EXPLORER": 1, "CONFIGURATION": 2, "PREVIEW": 3}.get(name, 0)
-        draw_rotor_segments(im, c, 0.0)
+        if skin != "ambient":
+            draw_rotor_segments(im, c, 0.0)
         d = ImageDraw.Draw(im)
         for i in range(4):
             x = 67 + (106 * i) // 3
@@ -255,7 +257,18 @@ for i, (screen, palette) in enumerate(assigned):
     page_sheet.paste(preview, (x, 12))
     page_draw.text((x, 260), f"{screen} · {palette.upper()}",
                    font=heading, fill="#E5E7EB")
-page_sheet.save(OUT / "physical-pages-themed.png")
+page_sheet.save(OUT / "physical-pages-legacy.png")
+# Material milestone: retain existing page content while replacing its skin.
+# This is a host design fixture, not evidence of embedded runtime activation.
+ambient_sheet = Image.new("RGB", (1120, 310), "#15191D")
+ambient_draw = ImageDraw.Draw(ambient_sheet)
+for i, (screen, _) in enumerate(assigned):
+    x = 20 + i * 280
+    ambient_sheet.paste(Image.open(OUT / f"ambient-{screen.lower()}.png"), (x, 12))
+    ambient_draw.text((x, 260), f"{screen} · AMBIENT", font=heading, fill="#E5E7EB")
+ambient_sheet.save(OUT / "physical-pages-themed.png")
+Image.open(ASSET_ROOT / "development" / "ambient_graphite.png").save(
+    OUT / "ambient-materials.png")
 # Readable contact sheets accompany every CI artifact for visual regression review.
 for skin in ("industrial", "ice", "amber", "spectrum"):
     sheet = Image.new("RGB", (1120, 1160), "#15191D")
@@ -269,7 +282,7 @@ for skin in ("industrial", "ice", "amber", "spectrum"):
         draw.text((x, y + 245), name.replace("_", " "),
                   font=heading, fill="#E5E7EB")
     sheet.save(OUT / f"{skin}-contact-sheet.png")
-print(f"Generated {len(names)*4} previews + 4 contact sheets in {OUT}")
+print(f"Generated {len(names)*5} previews + 5 contact sheets in {OUT}")
 
 # The user-provided photo showed the browser's no-files page. Keep both
 # storage outcomes visible in snapshots so that blank-row regressions are
