@@ -20,6 +20,7 @@ from src.display.round_ui.rotor import (BEZEL_ARC_HALF_LENGTH,
                                         BEZEL_SEGMENT_COUNT)
 
 from src.display.round_ui.theme import AMBIENT_MATERIAL
+from src.display.round_ui.geometry import RoundLayout
 
 ROOT = Path(__file__).resolve().parents[1]
 SIZE = 240
@@ -319,6 +320,8 @@ def render_ambient(supersample=8):
     The center remains transparent for telemetry; index zero is reserved.
     """
     m = AMBIENT_MATERIAL
+    inner = RoundLayout.AMBIENT_INNER_RADIUS
+    outer_radius = RoundLayout.AMBIENT_OUTER_RADIUS
     def rgb(value):
         return np.array([(value >> 16) & 255, (value >> 8) & 255,
                          value & 255], dtype=np.float32)
@@ -338,13 +341,13 @@ def render_ambient(supersample=8):
     direction = np.clip((-xx - yy) / (np.maximum(radius, 1) * math.sqrt(2)), 0, 1)
     bevel = m["bevel_px"]
     field = np.broadcast_to(recess, (hi, hi, 3)).copy()
-    falloff = np.clip(1 - (radius - INNER) / (OUTER - INNER), 0, 1)
+    falloff = np.clip(1 - (radius - inner) / (outer_radius - inner), 0, 1)
     glow = falloff ** (1 + m["falloff_percent"] / 100)
     field += (illumination - recess) * (glow * m["illumination_percent"] / 100)[..., None]
-    edge = (radius >= OUTER - bevel) & (radius <= OUTER)
+    edge = (radius >= outer_radius - bevel) & (radius <= outer_radius)
     field[edge] = graphite + (highlight - graphite) * direction[edge, None]
-    lip = (radius >= INNER) & (radius < INNER + bevel)
-    field[lip] = outer + (recess - outer) * ((radius[lip] - INNER) / bevel)[:, None]
+    lip = (radius >= inner) & (radius < inner + bevel)
+    field[lip] = outer + (recess - outer) * ((radius[lip] - inner) / bevel)[:, None]
     native = np.asarray(Image.fromarray(np.uint8(field), "RGB").resize(
         (SIZE, SIZE), Image.Resampling.LANCZOS), dtype=np.int32)
     colors = np.array([rgb(v) for v in palette], dtype=np.int32)
@@ -358,7 +361,7 @@ def render_ambient(supersample=8):
         best = np.where(update, err, best)
     y, x = np.indices((SIZE, SIZE))
     radius = np.hypot(x - CENTER, y - CENTER)
-    chosen[(radius < INNER) | (radius > OUTER)] = 0
+    chosen[(radius < inner) | (radius > outer_radius)] = 0
     rgba = np.empty((SIZE, SIZE, 4), dtype=np.uint8)
     rgba[:, :, :3] = colors[chosen]
     rgba[:, :, 3] = np.where(chosen == 0, 0, 255)
