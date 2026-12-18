@@ -423,6 +423,10 @@ def generate(output,supersample=8,overrides=None):
                         "transparent_index":0,"palette_entries":16,
                         "palette_rgb888":["#%06x"%value for value in palette],
                         "bytes":len(data)})
+    # Ambient is an opt-in material fixture until runtime selection is wired.
+    # Keep the legacy production manifest and asset count unchanged for now.
+    ambient, _, _ = render_ambient(supersample)
+    ambient.save(dev / "ambient_graphite.png", optimize=True)
     _write_palette_module(palettes,ROOT/"src/display/round_ui/bezel_palette.py")
     _contact_sheet(dev,output/"contact-sheet.png")
     manifest={"generator":"tools/generate_hud_bezels.py","generator_version":8,"target":[SIZE,SIZE],
