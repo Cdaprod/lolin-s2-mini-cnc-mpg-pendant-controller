@@ -93,8 +93,12 @@ def build_screens():
             MenuItem("Network", "NETWORK"),
             MenuItem("Controller", "CONTROLLER"),
             MenuItem("Pendant Settings", "SETTINGS"),
+            MenuItem("Ambient Illumination", "AMBIENT_ILLUMINATION"),
             MenuItem("Hardware / System", "SYSTEM"),
         ]
+    )
+    screens["AMBIENT_ILLUMINATION"] = Screen(
+        "AMBIENT_ILLUMINATION", "ILLUMINATION", "CONFIGURATION", VALUE_EDIT
     )
     screens["PREVIEW"] = Screen(
         "PREVIEW", "TEST & DEMO", None, VALUE_EDIT
@@ -212,6 +216,8 @@ class UIManager:
         self.text_purpose = None
         self.detail_title = None
         self.settings_category = "UI"
+        self.ambient_illumination = 20
+        self.ambient_draft = None
         self.network_info = {}
         self.confirmation = None
         self.warning = None
@@ -275,6 +281,7 @@ class UIManager:
         self._changed()
 
     def home(self):
+        self.ambient_draft = None
         self.confirmation = None
         self.text_entry = None
         self.stack = [self._selector_screen()]
@@ -290,6 +297,7 @@ class UIManager:
     def apply_selector_context(self):
         """Make the physical selector authoritative for top-level context."""
         target = self._selector_screen()
+        self.ambient_draft = None
         self.confirmation = None
         self.text_entry = None
         self.text_purpose = None
@@ -297,6 +305,7 @@ class UIManager:
         self._changed()
 
     def back(self):
+        self.ambient_draft = None
         if self.confirmation:
             self.confirmation = None
         elif self.current_screen == "TEXT_ENTRY":
@@ -497,6 +506,11 @@ class UIManager:
         return items[index]
 
     def rotate(self, delta):
+        if self.current_screen == "AMBIENT_ILLUMINATION":
+            if not self.active_overlay() and self.ambient_draft is not None:
+                self.ambient_draft = max(0, min(100, self.ambient_draft + int(delta)))
+                self._changed()
+            return None
         mode = self.handwheel_mode
         if mode == MOTION:
             return UICommand("JOG", 1 if delta > 0 else -1)
@@ -555,6 +569,8 @@ class UIManager:
             self._start_text(item.label, "WIFI_PASSWORD", masked=True)
             return None
         if item.target:
+            if item.target == "AMBIENT_ILLUMINATION":
+                self.ambient_draft = self.ambient_illumination
             if item.target == "SETTINGS_INFO":
                 self.settings_category = str(item.value or "UI")
                 self.detail_title = self.settings_category.upper() + " SETTINGS"
@@ -579,6 +595,11 @@ class UIManager:
         return UICommand(item.command, item.value) if item.command else None
 
     def _select(self):
+        if self.current_screen == "AMBIENT_ILLUMINATION":
+            if not self.active_overlay() and self.ambient_draft is not None:
+                self.ambient_illumination = self.ambient_draft
+                self.back()
+            return None
         if self.confirmation:
             modal = self.confirmation
             self.confirmation = None
@@ -875,6 +896,10 @@ class UIManager:
             "physical_selector_label": physical_axis_label(
                 self.state.selected_physical_axis),
         }
+        model["ambient_illumination"] = self.ambient_illumination
+        if self.current_screen == "AMBIENT_ILLUMINATION" and self.ambient_draft is not None:
+            model["radial_value"] = {"label": "ILLUMINATION", "value": self.ambient_draft,
+                                     "detail": "PRESS TO APPLY"}
         if self.current_screen == "CONTROLLER_INFO":
             model["title"] = self.detail_title or model["title"]
             model["details"] = details
