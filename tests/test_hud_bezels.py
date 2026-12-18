@@ -161,7 +161,10 @@ class AssetPipelineTests(unittest.TestCase):
             alpha = np.asarray(image.getchannel("A"))
             y, x = np.indices(alpha.shape)
             radius = np.hypot(x-120, y-120)
-            self.assertEqual(int(alpha[radius < 87].max()), 0)
+            if name == "ambient_graphite":
+                self.assertEqual(int(alpha[radius < 87].min()), 255)
+            else:
+                self.assertEqual(int(alpha[radius < 87].max()), 0)
             self.assertEqual(int(alpha[radius > 119].max()), 0)
             self.assertEqual(len(bezel_palette.PALETTES[name]), 16)
         self.assertEqual(len(names), 13)
@@ -189,7 +192,7 @@ class AssetPipelineTests(unittest.TestCase):
                                       np.where(indices == 0, 0, 255))
         y, x = np.indices(indices.shape)
         radius = np.hypot(x - 120, y - 120)
-        self.assertTrue(np.all(indices[radius < RoundLayout.AMBIENT_INNER_RADIUS] == 0))
+        self.assertTrue(np.all(indices[radius <= RoundLayout.AMBIENT_OUTER_RADIUS] != 0))
         self.assertTrue(np.all(indices[radius > RoundLayout.AMBIENT_OUTER_RADIUS] == 0))
         self.assertGreater(len(np.unique(indices)), 3)
 

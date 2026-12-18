@@ -314,13 +314,12 @@ def render(theme, supersample=8):
 
 
 def render_ambient(supersample=8):
-    """Render a graphite annulus using the approved material tokens.
+    """Render a continuous graphite instrument face using the approved material tokens.
 
     Return the same RGBA, packed 4bpp and RGB888 palette contract as render().
-    The center remains transparent for telemetry; index zero is reserved.
+    The face is opaque inside the perimeter; index zero is reserved.
     """
     m = AMBIENT_MATERIAL
-    inner = RoundLayout.AMBIENT_INNER_RADIUS
     outer_radius = RoundLayout.AMBIENT_OUTER_RADIUS
     def rgb(value):
         return np.array([(value >> 16) & 255, (value >> 8) & 255,
@@ -341,26 +340,18 @@ def render_ambient(supersample=8):
     direction = np.clip((-xx - yy) / (np.maximum(radius, 1) * math.sqrt(2)), 0, 1)
     bevel = m["bevel_px"]
     field = np.broadcast_to(recess, (hi, hi, 3)).copy()
-    falloff = np.clip(1 - (radius - inner) / (outer_radius - inner), 0, 1)
+    falloff = np.clip(1 - radius / (outer_radius - bevel), 0, 1)
     # The approved falloff is an intermediate radial stop, not an exponent.
     stop = max(.01, min(.99, m["falloff_percent"] / 100))
     glow = np.interp(falloff, (0, 1 - stop, 1), (0, .2, 1)).astype(np.float32)
     glow = glow * glow * (3 - 2 * glow)
+    field = outer + (recess - outer) * np.sqrt(falloff)[..., None]
     field += (illumination - recess) * (glow * m["illumination_percent"] / 100)[..., None]
     edge = (radius >= outer_radius - bevel) & (radius <= outer_radius)
     depth = np.clip((outer_radius - radius[edge]) / bevel, 0, 1)
-    profile = np.sin(np.pi * depth) ** .7
+    profile = np.maximum(0, np.sin(np.pi * depth)) ** .7
     field[edge] = recess + (graphite - recess) * profile[:, None]
     field[edge] += (highlight - graphite) * (profile * direction[edge])[:, None]
-    # A shallow inner shadow gives the transparent telemetry face a recessed edge.
-    # Keep the center transparent and reuse the existing indexed material colors.
-    shoulder = (radius >= inner + bevel) & (radius < inner + bevel + 8)
-    shoulder_t = (radius[shoulder] - inner - bevel) / 8
-    shadow = (1 - shoulder_t) ** 2
-    field[shoulder] += (outer - recess) * (.65 * shadow)[:, None]
-    lip = (radius >= inner) & (radius < inner + bevel)
-    lip_t = (radius[lip] - inner) / bevel
-    field[lip] = outer + (recess - outer) * (lip_t * lip_t * .45)[:, None]
     native = np.asarray(Image.fromarray(np.uint8(field), "RGB").resize(
         (SIZE, SIZE), Image.Resampling.LANCZOS), dtype=np.int32)
     colors = np.array([rgb(v) for v in palette], dtype=np.int32)
@@ -379,7 +370,7 @@ def render_ambient(supersample=8):
         best = np.where(update, err, best)
     y, x = np.indices((SIZE, SIZE))
     radius = np.hypot(x - CENTER, y - CENTER)
-    chosen[(radius < inner) | (radius > outer_radius)] = 0
+    chosen[radius > outer_radius] = 0
     rgba = np.empty((SIZE, SIZE, 4), dtype=np.uint8)
     rgba[:, :, :3] = colors[chosen]
     rgba[:, :, 3] = np.where(chosen == 0, 0, 255)

@@ -8,7 +8,7 @@ class RoundLayout:
 
     SIZE = 240
     CENTER = (120, 120)
-    AMBIENT_INNER_RADIUS = 87
+    AMBIENT_INNER_RADIUS = 0  # Full-face material; legacy bezel geometry is independent.
     AMBIENT_OUTER_RADIUS = 119
     OUTER_RING_RADIUS = 111
     SAFE_RADIUS = 104
