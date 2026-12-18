@@ -514,6 +514,27 @@ def displayio_scene(display, colors=None, bezel_name=None):
                         colors["muted"], True)
     menu_group.append(menu_footer.node)
 
+    radial_control = None
+    if bezel_name == "ambient_graphite" and bezel_bitmap is not None:
+        from .components import RadialValueControl
+        radial_group = displayio.Group()
+        radial_group.hidden = True
+        radial_bitmap = displayio.Bitmap(240, 240, 3)
+        radial_palette = displayio.Palette(3)
+        radial_palette[0] = 0
+        radial_palette.make_transparent(0)
+        radial_palette[1] = theme.AMBIENT_MATERIAL["graphite"]
+        radial_palette[2] = theme.AMBIENT_MATERIAL["accent"]
+        radial_group.append(displayio.TileGrid(radial_bitmap, pixel_shader=radial_palette))
+        radial_label = _line(displayio, terminalio, 130, 12, 55, 74, colors["muted"], True)
+        radial_value = _line(displayio, terminalio, 140, 30, 50, 105, colors["text"], True, 3)
+        radial_detail = _line(displayio, terminalio, 140, 10, 50, 155, colors["muted"], True)
+        for line in (radial_label, radial_value, radial_detail):
+            radial_group.append(line.node)
+        root.append(radial_group)
+        radial_control = RadialValueControl(radial_bitmap, radial_group,
+                                           radial_label, radial_value, radial_detail)
+
     # Keep contact feedback visible over ordinary UI text/highlights. The
     # critical modal is appended afterward and always remains highest priority.
     root.remove(halo_node)
@@ -561,6 +582,7 @@ def displayio_scene(display, colors=None, bezel_name=None):
         "encoder_marker": encoder_marker, "encoder_trail": encoder_trail,
         "encoder_far_trail": encoder_far_trail,
         "encoder_palettes": palettes["encoder"],
+        "radial_control": radial_control,
         "nav_group": nav_group,
         "nav_dots": nav_dots,
         "home_group": home, "state_label": state_label,
