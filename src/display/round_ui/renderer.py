@@ -770,8 +770,8 @@ class RoundRenderer:
                 y = 120 - int(math.sqrt(max(0, 108 * 108 - (x - 120) ** 2)))
                 node.x, node.y = x - 3, y - 3
                 if self._ambient_material:
-                    node.hidden = i != current
-                    palette[1] = theme.AMBIENT_MATERIAL["accent"]
+                    palette[1] = (theme.AMBIENT_MATERIAL["accent"] if i == current
+                                  else theme.AMBIENT_MATERIAL["graphite"])
                 else:
                     palette[1] = 0xFFFFFF if i == current else 0x667176
         self.nav_group.hidden = False
