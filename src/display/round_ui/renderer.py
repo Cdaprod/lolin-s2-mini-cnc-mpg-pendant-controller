@@ -256,7 +256,7 @@ class RoundRenderer:
                 dial[index] = colors["panel"]
             focus = self.palettes["focus"]
             focus[0] = colors["panel"]
-            focus[1] = colors.get("focus_border", colors["muted"])
+            focus[1] = colors["highlight"] if self._ambient_material else colors.get("focus_border", colors["muted"])
             focus[2] = colors["accent"]
             self.palettes["separator"][0] = colors["separator"]
             self._halo_accent = colors["accent"]
@@ -1098,7 +1098,7 @@ class RoundRenderer:
             separator_count = max(0, min(len(self.menu_separators),
                                          len(visible_items) - 1))
             for index, separator in enumerate(self.menu_separators):
-                hidden = ambient_explorer or index >= separator_count
+                hidden = self._ambient_material or index >= separator_count
                 if separator.hidden != hidden:
                     separator.hidden = hidden
                     changed = True

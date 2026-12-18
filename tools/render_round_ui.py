@@ -176,8 +176,10 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
                 face = ImageFont.truetype(str(bold_source if scale > 1 else regular_source), size)
                 label, color = labels[key]
                 if key == "dro":
-                    for a,b,e,f in coordinate_strokes(label, w, h):
-                        d.line((x+a,y+b,x+e,y+f), fill=rgb(c[color]), width=1)
+                    face = ImageFont.truetype(str(regular_source), 44)
+                    while face.getlength(label) > w-4:
+                        face = ImageFont.truetype(str(regular_source), face.size-1)
+                    d.text((x+w//2,y+h//2), label, anchor="mm", font=face, fill=rgb(c[color]))
                     continue
                 d.text((x + w // 2, y + h // 2), label, anchor="mm",
                        font=face, fill=rgb(c[color]))
@@ -223,16 +225,13 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
                 label = item.label if hasattr(item, "label") else item
                 enabled = getattr(item, "enabled", True)
                 y = 62 + row * 22
-                if ambient_explorer and row == 2:
-                    d.rectangle((30, 58 + row * 22, 209, 75 + row * 22),
-                                fill=rgb(c["panel"]))
-                    d.line((38, 74 + row * 22, 201, 74 + row * 22), fill=rgb(c["focus_border"]))
-                    d.line((54, 75 + row * 22, 185, 75 + row * 22), fill=rgb(c["accent"]))
+                if skin == "ambient" and row == focus - start:
+                    d.rounded_rectangle((30,58+row*22,209,75+row*22), radius=6, fill=rgb(c["highlight"]))
                 elif row == focus - start:
                     d.rounded_rectangle((30, y-4, 210, y+17), radius=5,
                                         fill=rgb(c["panel"]), outline=rgb(c.get("focus_border", c["muted"])), width=1)
                     d.rounded_rectangle((30, y-4, 34, y+17), radius=2, fill=rgb(c["accent"]))
-                elif row and not ambient_explorer:
+                elif row and skin != "ambient":
                     d.line((37, y-7, 203, y-7), fill=rgb(c.get("separator", c["muted"])), width=1)
                 available = 156
                 label = str(label)

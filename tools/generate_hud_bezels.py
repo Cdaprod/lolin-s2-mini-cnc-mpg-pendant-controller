@@ -355,11 +355,7 @@ def render_ambient(supersample=8):
     native = np.asarray(Image.fromarray(np.uint8(field), "RGB").resize(
         (SIZE, SIZE), Image.Resampling.LANCZOS), dtype=np.int32)
     colors = np.array([rgb(v) for v in palette], dtype=np.int32)
-    # Small deterministic ordered dither reduces visible palette contouring.
-    bayer = np.array([[0, 8, 2, 10], [12, 4, 14, 6],
-                      [3, 11, 1, 9], [15, 7, 13, 5]], dtype=np.float32)
-    noise = np.tile(bayer, (SIZE // 4, SIZE // 4)) - 7.5
-    native = np.clip(native + noise[..., None] * .6, 0, 255).astype(np.int32)
+    # Optical material is deliberately smooth, without ordered dithering.
     chosen = np.ones((SIZE, SIZE), dtype=np.uint8)
     best = np.full((SIZE, SIZE), 3 * 256 ** 2, dtype=np.int32)
     for index in range(1, 16):

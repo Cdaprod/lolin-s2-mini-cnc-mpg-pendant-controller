@@ -465,7 +465,7 @@ def displayio_scene(display, colors=None, bezel_name=None):
         state_label = ambient_line("state", colors["success"])
         axis = ambient_line("axis", colors["accent"])
         x, y, w, h, _ = RoundLayout.ambient_home_rows()["dro"]
-        value = _CoordinateLine(displayio, x, y, w, h, colors["text"])
+        value = _line(displayio, terminalio, w, h, x, y, colors["text"], True, 2)
         context = ambient_line("context", colors["muted"])
         increment = ambient_line("increment", colors["warning"])
         motion = ambient_line("motion", colors["accent"])
@@ -520,10 +520,11 @@ def displayio_scene(display, colors=None, bezel_name=None):
         highlight_bitmap[179, y] = 1
     if bezel_name == "ambient_graphite" and bezel_bitmap is not None:
         highlight_bitmap.fill(0)
-        for x in range(8, 172):
-            highlight_bitmap[x, 16] = 1
-        for x in range(24, 156):
-            highlight_bitmap[x, 17] = 2
+        highlight_palette.make_transparent(0)
+        for y in range(18):
+            inset = max(0, 6 - min(y, 17-y))
+            for x in range(inset, 180-inset):
+                highlight_bitmap[x, y] = 1
     palettes["focus"] = highlight_palette
     highlight_grid = displayio.TileGrid(highlight_bitmap,
                                         pixel_shader=highlight_palette,
