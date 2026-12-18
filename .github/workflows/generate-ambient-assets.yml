@@ -42,46 +42,7 @@ jobs:
           for size in 24 32 40 48; do
             file=DejaVuSans-ExtraLight-$size.bdf
             cmp "fonts/$file" "/tmp/ambient-font-check/$file"
-            test "$(grep -c '^ENDCHAR
-      - name: Normalize volatile manifest timing
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          p = Path('assets/round_hud/manifest.json')
-          data = json.loads(p.read_text())
-          data.pop('generation_seconds', None)
-          p.write_text(json.dumps(data, indent=2) + '\n')
-          PY
-      - name: Verify generated assets and renderer
-        run: |
-          python -m unittest discover -s tests -p test_hud_bezels.py
-          python -m unittest discover -s tests -p test_round_ui.py
-      - name: Commit selected generated files
-        id: publish
-        run: |
-          git add -- fonts/DejaVuSans-ExtraLight-*.bdf
-          git add -- assets/round_hud/runtime/ assets/round_hud/development/ assets/round_hud/manifest.json src/display/round_ui/bezel_palette.py
-          if git diff --cached --quiet; then
-            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'build(ui): generate verified ambient runtime assets and numeric fonts'
-          git push origin HEAD:refs/heads/feat/ambient-instrument-ui
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-  visuals:
-    needs: generate
-    permissions:
-      contents: write
-      pull-requests: write
-      issues: write
-    uses: ./.github/workflows/round-ui-visuals.yml
-    with:
-      generated_sha: ${{ needs.generate.outputs.generated_sha }}
- "fonts/$file")" = 14
+            test "$(grep -cx ENDCHAR "fonts/$file")" = 14
             sha256sum "fonts/$file"
           done
       - run: python tools/generate_hud_bezels.py
@@ -102,6 +63,7 @@ jobs:
       - name: Commit selected generated files
         id: publish
         run: |
+          git add -- fonts/DejaVuSans-ExtraLight-*.bdf
           git add -- assets/round_hud/runtime/ assets/round_hud/development/ assets/round_hud/manifest.json src/display/round_ui/bezel_palette.py
           if git diff --cached --quiet; then
             echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
