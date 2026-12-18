@@ -456,6 +456,38 @@ class RoundRendererTests(unittest.TestCase):
         self.assertEqual(renderer._bezel_palette,
                          list(bezel_palette.PALETTES["ice_optical"]))
 
+    def test_ambient_material_persists_across_pages_and_alarm_recovery(self):
+        base = bezel_palette.PALETTES["ambient_graphite"]
+
+        def ambient_scene(display):
+            scene = scene_factory(display)
+            scene["bezel_name"] = "ambient_graphite"
+            return scene
+
+        renderer = RoundRenderer(Display(), ambient_scene)
+        renderer._bezel_palette = list(base)
+        self.assertTrue(renderer._ambient_material)
+        self.assertEqual(renderer._bezel_base_palette, base)
+        pages = ("HOME", "EXPLORER", "CONFIGURATION", "PREVIEW")
+        for page in pages:
+            renderer._apply_page_theme(page)
+            self.assertEqual(renderer.active_theme, "ambient")
+            self.assertEqual(renderer._bezel_palette, list(base))
+
+        for overlay in (("E-STOP", "LATCHED"), ("ALARM", "9")):
+            self.assertTrue(renderer._set_bezel_alarm(overlay))
+            alarm = list(renderer._bezel_palette)
+            self.assertEqual(alarm[0], base[0])
+            self.assertNotEqual(alarm, list(base))
+            self.assertEqual(alarm[10], 0xFF4057)
+            for page in pages:
+                renderer._apply_page_theme(page)
+                self.assertEqual(renderer.active_theme, "ambient")
+                self.assertEqual(renderer._bezel_palette, alarm)
+            self.assertFalse(renderer._set_bezel_alarm(overlay))
+            self.assertTrue(renderer._set_bezel_alarm(None))
+            self.assertEqual(renderer._bezel_palette, list(base))
+
     def test_encoder_feedback_tracks_detent_direction_and_fades(self):
         state, _, _, renderer = self.make_renderer()
         marker, trail, far_trail = Node(), Node(), Node()
