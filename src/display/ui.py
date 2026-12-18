@@ -216,6 +216,7 @@ class UIManager:
         self.text_purpose = None
         self.detail_title = None
         self.settings_category = "UI"
+        self.ambient_available = False
         self.ambient_illumination = 20
         self.ambient_draft = None
         self.network_info = {}
@@ -364,6 +365,8 @@ class UIManager:
                         "SD storage is not available")
                 return [_disabled(label, reason)]
             return []
+        if self.current_screen == "CONFIGURATION" and not self.ambient_available:
+            return [item for item in self.screen.items if item.target != "AMBIENT_ILLUMINATION"]
         return self.screen.items
 
     def details(self):
@@ -570,6 +573,8 @@ class UIManager:
             return None
         if item.target:
             if item.target == "AMBIENT_ILLUMINATION":
+                if not self.ambient_available:
+                    return None
                 self.ambient_draft = self.ambient_illumination
             if item.target == "SETTINGS_INFO":
                 self.settings_category = str(item.value or "UI")
