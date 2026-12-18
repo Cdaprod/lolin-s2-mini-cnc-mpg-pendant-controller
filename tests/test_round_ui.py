@@ -520,7 +520,7 @@ class RoundRendererTests(unittest.TestCase):
             self.assertEqual(alarm[0], base[0])
             self.assertNotEqual(alarm, list(base))
             self.assertEqual(alarm[14], 0xFF4057)
-        self.assertEqual(tuple(alarm), theme.AMBIENT_ALARM_PALETTE)
+            self.assertEqual(tuple(alarm), theme.AMBIENT_ALARM_PALETTE)
             for page in pages:
                 renderer._apply_page_theme(page)
                 self.assertEqual(renderer.active_theme, "ambient")
