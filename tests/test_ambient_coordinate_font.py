@@ -31,3 +31,25 @@ class AmbientCoordinateFontTests(unittest.TestCase):
         self.assertGreaterEqual(short[0], long[0])
         self.assertIsNone(fit_coordinate("+" + "9"*100, self.strikes, 192, 52))
         self.assertIsNone(fit_coordinate("NaN", self.strikes, 192, 52))
+
+
+    def test_malformed_strikes_rejected(self):
+        import tempfile
+        source = Path(__file__).resolve().parents[1] / "fonts" / "DejaVuSans-ExtraLight-24.bdf"
+        original = source.read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bad.bdf"
+            for bad in (original.replace("ENDFONT", ""),
+                        original.replace("ENCODING 48", "ENCODING 49", 1),
+                        original.replace("BITMAP\n", "BITMAP\nFFFFFFFFFFFFFFFFFF\n", 1),
+                        original.replace("DWIDTH ", "INVALID ", 1)):
+                path.write_text(bad)
+                with self.assertRaises(ValueError):
+                    load_strike(path)
+
+    def test_largest_available_fitting_strike(self):
+        for text in ("+1.000", "-124.520", "+123456.789"):
+            chosen = fit_coordinate(text, self.strikes, 192, 52)
+            candidates = [size for size in STRIKES
+                          if fit_coordinate(text, {size: self.strikes[size]}, 192, 52)]
+            self.assertEqual(chosen[0], max(candidates))

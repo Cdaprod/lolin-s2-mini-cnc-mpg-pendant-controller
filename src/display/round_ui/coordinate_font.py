@@ -6,6 +6,9 @@ STRIKES = (48, 40, 32, 24)
 def load_strike(path):
     """Read only the small numeric BDF subset; rows are MSB-first."""
     glyphs = {}
+    required = set("0123456789+-. ")
+    advance = width = height = dx = dy = None
+    ended = False
     with open(path, "r") as stream:
         encoding = None
         rows = None
@@ -13,6 +16,7 @@ def load_strike(path):
             line = line.strip()
             if line.startswith("STARTCHAR "):
                 encoding = None
+                advance = width = height = dx = dy = None
                 rows = None
             elif line.startswith("ENCODING "):
                 encoding = int(line.split()[1])
@@ -23,12 +27,28 @@ def load_strike(path):
             elif line == "BITMAP":
                 rows = []
             elif line == "ENDCHAR":
-                if rows is None or len(rows) != height:
+                if (encoding is None or advance is None or width is None or
+                        height is None or rows is None or len(rows) != height or
+                        not 0 < advance <= 64 or not 0 <= width <= 64 or
+                        not 0 <= height <= 64 or abs(dx) > 64 or abs(dy) > 64 or
+                        encoding not in tuple(ord(c) for c in required) or
+                        chr(encoding) in glyphs or
+                        (encoding != 32 and not any(rows))):
                     raise ValueError("Invalid BDF glyph")
                 glyphs[chr(encoding)] = (advance, width, height, dx, dy, tuple(rows))
                 rows = None
+            elif line == "ENDFONT":
+                ended = True
             elif rows is not None:
-                rows.append(int(line, 16))
+                if (width is None or height is None or len(rows) >= height or
+                        len(line) != ((width+7)//8)*2 or len(line) > 16):
+                    raise ValueError("Invalid BDF bitmap row")
+                value = int(line, 16)
+                if value < 0 or value & ((1 << ((-width) % 8))-1):
+                    raise ValueError("Invalid BDF bitmap padding")
+                rows.append(value)
+    if not ended or set(glyphs) != required:
+        raise ValueError("Incomplete numeric BDF strike")
     return glyphs
 
 
@@ -38,7 +58,7 @@ def fit_coordinate(text, strikes, width, height, padding=2):
     Never truncate or round text. Return None when no strike fits.
     strikes maps pixel size to glyph dictionaries from load_strike().
     """
-    if not text:
+    if not text or len(text) > 32:
         return None
     for size in STRIKES:
         glyphs = strikes.get(size)
