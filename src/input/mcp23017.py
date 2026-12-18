@@ -2,6 +2,8 @@
 
 IODIRA = 0x00
 IODIRB = 0x01
+IPOLA = 0x02
+IOCON = 0x0A
 GPPUA = 0x0C
 GPPUB = 0x0D
 GPIOA = 0x12
@@ -43,12 +45,42 @@ class MCP23017InputBank:
         self.address = int(address)
         self.value = 0xFFFF
         self.read_errors = 0
+        # 0x05 is IOCON in BANK=1 and GPINTENB in BANK=0.
+        # This polling-only bank does not use interrupts.
+        self._write_byte(0x05, 0)
+        self._write_byte(IOCON, 0)
         self._write_pair(IODIRA, 0xFFFF)
+        self._write_pair(IPOLA, 0)
         self._write_pair(GPPUA, int(pullup_mask) & 0xFFFF)
+        for register, wanted in ((IODIRA, 0xFFFF), (IPOLA, 0),
+                                 (GPPUA, int(pullup_mask) & 0xFFFF),
+                                 (IOCON, 0)):
+            actual = self._read_pair(register)
+            print("[event] event=mcp23017_register register=0x%02X expected=0x%04X actual=0x%04X" %
+                  (register, wanted, actual))
+            if actual != wanted:
+                raise RuntimeError("MCP23017 configuration readback mismatch")
 
     def _lock(self):
         if not self.i2c.try_lock():
             raise RuntimeError("I2C bus busy during MCP23017 setup")
+
+    def _write_byte(self, register, value):
+        self._lock()
+        try:
+            self.i2c.writeto(self.address, bytes((register, value)))
+        finally:
+            self.i2c.unlock()
+
+    def _read_pair(self, register):
+        self._lock()
+        try:
+            data = bytearray(2)
+            self.i2c.writeto_then_readfrom(
+                self.address, bytes((register,)), data)
+            return data[0] | (data[1] << 8)
+        finally:
+            self.i2c.unlock()
 
     def _write_pair(self, register, value):
         self._lock()
