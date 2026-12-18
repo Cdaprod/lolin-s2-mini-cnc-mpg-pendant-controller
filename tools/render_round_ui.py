@@ -181,7 +181,7 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
         if name == "HOME" and skin == "ambient":
             labels = {"state": ("", "success"), "axis": ("AXIS X", "accent"),
                       "dro": ("+124.520", "text"), "context": ("", "muted"),
-                      "increment": ("X10  mm", "warning"), "motion": ("", "accent")}
+                      "increment": ("X10", "warning"), "motion": ("", "accent")}
             for key, (x, y, w, h, role) in RoundLayout.ambient_home_rows().items():
                 size, scale, _ = RoundLayout.AMBIENT_TYPE[role]
                 face = ImageFont.truetype(str(bold_source if scale > 1 else regular_source), size)

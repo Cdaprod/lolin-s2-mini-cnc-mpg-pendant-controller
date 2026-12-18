@@ -1045,8 +1045,6 @@ class RoundRenderer:
             "mm",
         ) or changed
         increment = model["resolution_selector"]
-        if self._ambient_material:
-            increment = "{}  mm".format(increment)
         changed = self.increment.update(increment) or changed
         controller = state.connection_state == "connected"
         if self._ambient_material:
