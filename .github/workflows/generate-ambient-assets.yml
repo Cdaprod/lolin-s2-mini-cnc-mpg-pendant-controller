@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/generate-ambient-assets.yml'
       - 'tools/generate_hud_bezels.py'
+      - 'tools/render_round_ui.py'
+      - 'src/display/round_ui/display.py'
+      - 'fonts/**'
       - 'src/display/round_ui/theme.py'
       - 'src/display/round_ui/geometry.py'
       - 'src/display/round_ui/rotor.py'
@@ -24,6 +27,8 @@ jobs:
       generated_sha: ${{ steps.publish.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: feat/ambient-instrument-ui
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
