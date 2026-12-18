@@ -86,6 +86,46 @@ def scene_factory(display):
 
 
 class RoundRendererTests(unittest.TestCase):
+    def test_ambient_illumination_session_editor(self):
+        state = PendantState()
+        state.active_page = "CONFIGURATION"
+        ui = UIManager(state)
+        ui.apply_selector_context()
+        self.assertFalse(any(item.target == "AMBIENT_ILLUMINATION" for item in ui.items()))
+        ui.ambient_available = True
+        index = next(i for i, item in enumerate(ui.items())
+                     if item.target == "AMBIENT_ILLUMINATION")
+        ui.focus["CONFIGURATION"] = index
+        ui._select_item()
+        self.assertEqual(ui.current_screen, "AMBIENT_ILLUMINATION")
+        self.assertEqual(ui.ambient_draft, 20)
+        # Isolate presentation interaction from unrelated connection overlays.
+        with patch.object(ui, "active_overlay", return_value=None):
+            self.assertIsNone(ui.rotate(200))
+            self.assertEqual(ui.ambient_draft, 100)
+            self.assertIsNone(ui.rotate(-200))
+            self.assertEqual(ui.ambient_draft, 0)
+            ui.rotate(53)
+            ui._select()
+            self.assertEqual(ui.ambient_illumination, 53)
+            self.assertIsNone(ui.ambient_draft)
+            ui._select_item()
+            ui.rotate(10)
+            ui.back()
+            self.assertEqual(ui.ambient_illumination, 53)
+            self.assertIsNone(ui.ambient_draft)
+            ui._select_item()
+            ui.rotate(10)
+            ui.apply_selector_context()
+            self.assertIsNone(ui.ambient_draft)
+
+    def test_radial_geometry_bounds(self):
+        self.assertFalse(any(p[2] for p in RoundLayout.radial_value_points(-1)))
+        self.assertTrue(all(p[2] for p in RoundLayout.radial_value_points(101)))
+        self.assertEqual(sum(p[2] for p in RoundLayout.radial_value_points(50)), 24)
+        with self.assertRaises(ValueError):
+            RoundLayout.radial_value_points(0, 1, 1)
+
     def test_menu_highlight_uses_short_friction_settle(self):
         node = Node()
         node.hidden = True
