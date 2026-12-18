@@ -329,10 +329,12 @@ def render_ambient(supersample=8):
                                 "directional_highlight", "illumination"))
     def mix(a, b, t):
         return a + (b - a) * t
-    palette = [0, m["outer"], m["recess"]]
-    palette += [_rgb(mix(recess, graphite, t)) for t in (.25, .5, .75, 1)]
-    palette += [_rgb(mix(graphite, highlight, t)) for t in (.25, .5, .75, 1)]
-    palette += [_rgb(mix(recess, illumination, t)) for t in (.2, .4, .6, .8, 1)]
+    # Reserve nine shades for the continuous face, five for the bevel,
+    # and the final shade for the illuminated center. No spatial dithering.
+    palette = [0] + [_rgb(mix(outer, recess, i / 8)) for i in range(9)]
+    palette += [_rgb(mix(recess, graphite, t)) for t in (.5, 1)]
+    palette += [_rgb(mix(graphite, highlight, t)) for t in (.33, .66, 1)]
+    palette += [_rgb(mix(recess, illumination, m["illumination_percent"] / 100))]
     hi = SIZE * supersample
     x = (np.arange(hi, dtype=np.float32) + .5) / supersample - CENTER
     xx, yy = np.meshgrid(x, x)
