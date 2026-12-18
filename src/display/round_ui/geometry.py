@@ -123,11 +123,11 @@ def preview_segments():
     """Fixed demonstration grid and outline; never a loaded job."""
     lines = []
     for n in range(-40, 41, 20):
-        lines.append((*preview_project(n,-40), *preview_project(n,40), 1))
-        lines.append((*preview_project(-40,n), *preview_project(40,n), 1))
+        lines.append(preview_project(n,-40) + preview_project(n,40) + (1,))
+        lines.append(preview_project(-40,n) + preview_project(40,n) + (1,))
     corners = ((-25,-25),(25,-25),(25,25),(-25,25),(-25,-25))
     for a,b in zip(corners,corners[1:]):
-        lines.append((*preview_project(*a), *preview_project(*b), 2))
+        lines.append(preview_project(a[0], a[1]) + preview_project(b[0], b[1]) + (2,))
     return tuple(lines)
 
 
