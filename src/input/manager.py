@@ -157,7 +157,9 @@ class InputManager:
                 self.selectors.select_axis("OFF")
                 error = ("axis selector is not one-hot" if len(axes) != 1
                          else "axis selector value is invalid")
-            elif self.state.selected_physical_axis != axis_value:
+            elif (self.state.selected_physical_axis != axis_value or
+                  (axis_value != "OFF" and
+                   self.state.selector_function == "OFF")):
                 try:
                     self.selectors.select_axis(axis_value)
                 except SelectorError:
@@ -201,6 +203,7 @@ class InputManager:
                            deadman != self.last_deadman)
         self.last_deadman = deadman
         previous_physical_axis = self.state.selected_physical_axis
+        previous_function = self.state.selector_function
         previous_multiplier = self.state.selected_multiplier
         previous_selectors_valid = self.state.selectors_valid
         input_backend_configured = bool(
@@ -213,7 +216,8 @@ class InputManager:
             else None)
         input_valid_changed = previous_input_valid != self.state.input_valid
         selector_raw_changed = self._update_selectors(sample, now)
-        selector_changed = previous_physical_axis != self.state.selected_physical_axis
+        selector_changed = (previous_physical_axis != self.state.selected_physical_axis or
+                            previous_function != self.state.selector_function)
         multiplier_changed = previous_multiplier != self.state.selected_multiplier
         selectors_valid_changed = previous_selectors_valid != self.state.selectors_valid
         if getattr(self.adapter, "configured", True):

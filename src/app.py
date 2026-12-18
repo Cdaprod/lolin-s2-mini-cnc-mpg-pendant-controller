@@ -629,6 +629,11 @@ class PendantApplication:
                  reason=self.state.input_error or "none")
             self._diag_last_input_valid = self.state.input_valid
         if sample.selector_raw_changed:
+            emit("selector_raw",
+                 gpio=("0x%04X" % self.state.raw_input_gpio
+                       if self.state.raw_input_gpio is not None else "unavailable"),
+                 contacts=str(self.state.raw_axis_contacts),
+                 pending=self.state.selector_transition_pending)
             # Revoke motion at the raw contact boundary, before the debounce
             # model commits a new visible selector position.
             queued_jog = any(item[1] == "jog"
@@ -677,7 +682,9 @@ class PendantApplication:
               started - self.state.mpg_activity_timestamp >= 0.20):
             self.state.mpg_activity = 0
         if sample.selector_changed:
-            emit("selector_state", axis=self.state.selected_axis or "OFF",
+            emit("selector_state", axis=self.state.selected_axis or "NONE",
+                 function=self.state.selector_function,
+                 page=self.state.active_page,
                  selector_position=self.state.selected_physical_axis or "OFF",
                  increment=self.state.selected_multiplier,
                  axis_direction=sample.selector_direction)
@@ -692,7 +699,9 @@ class PendantApplication:
             self.state.jog_active = False
             self.ui.apply_selector_context()
         if sample.multiplier_changed:
-            emit("selector_state", axis=self.state.selected_axis or "OFF",
+            emit("selector_state", axis=self.state.selected_axis or "NONE",
+                 function=self.state.selector_function,
+                 page=self.state.active_page,
                  selector_position=self.state.selected_physical_axis or "OFF",
                  increment=self.state.selected_multiplier,
                  increment_direction=sample.multiplier_direction)
