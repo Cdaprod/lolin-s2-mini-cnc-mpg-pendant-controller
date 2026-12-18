@@ -28,12 +28,12 @@ class RoundLayout:
     def ambient_home_rows(cls):
         """Shared centered text boxes: x, y, width, height, font role."""
         return {
-            "state": (70, 49, 100, 10, "secondary"),
-            "axis": (85, 67, 70, 20, "axis"),
-            "dro": (38, 93, 164, 30, "primary"),
-            "context": (75, 128, 90, 10, "secondary"),
-            "increment": (75, 145, 90, 12, "increment"),
-            "motion": (55, 164, 130, 12, "selection"),
+            "state": (55, 48, 130, 10, "secondary"),
+            "axis": (85, 65, 70, 20, "axis"),
+            "dro": (35, 91, 170, 30, "primary"),
+            "context": (75, 125, 90, 10, "secondary"),
+            "increment": (75, 141, 90, 12, "increment"),
+            "motion": (45, 160, 150, 12, "selection"),
         }
 
     @classmethod
