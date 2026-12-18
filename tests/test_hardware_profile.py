@@ -194,6 +194,7 @@ class FakeI2C:
         self.locked = False
         self.writes = []
         self.gpio = (0xFE, 0xFE)
+        self.registers = bytearray(0x16)
 
     def try_lock(self):
         if self.locked:
@@ -206,10 +207,19 @@ class FakeI2C:
 
     def writeto(self, address, data):
         self.writes.append((address, bytes(data)))
+        for offset, value in enumerate(data[1:]):
+            register = data[0] + offset
+            self.registers[register] = value
+            if register in (0x0A, 0x0B):
+                self.registers[0x0A] = self.registers[0x0B] = value
 
     def writeto_then_readfrom(self, address, output, target):
         self.writes.append((address, bytes(output)))
-        target[0], target[1] = self.gpio
+        if output[0] == 0x12:
+            target[0], target[1] = self.gpio
+        else:
+            for offset in range(len(target)):
+                target[offset] = self.registers[output[0] + offset]
 
 
 class MCP23017Tests(unittest.TestCase):
@@ -233,12 +243,23 @@ class MCP23017Tests(unittest.TestCase):
     def test_input_bank_configures_pullups_and_caches_one_snapshot(self):
         i2c = FakeI2C()
         bank = MCP23017InputBank(i2c, 0x20, 0x01FF)
-        self.assertEqual(i2c.writes[0], (0x20, b"\x00\xff\xff"))
-        self.assertEqual(i2c.writes[1], (0x20, b"\x0c\xff\x01"))
+        self.assertEqual(i2c.writes[:5], [
+            (0x20, b"\x05\x00"), (0x20, b"\x0a\x00"),
+            (0x20, b"\x00\xff\xff"), (0x20, b"\x02\x00\x00"),
+            (0x20, b"\x0c\xff\x01")])
         self.assertTrue(bank.refresh())
         self.assertFalse(bank.pin(0).value)
         self.assertTrue(bank.pin(1).value)
         self.assertFalse(bank.pin(8).value)
+
+    def test_configuration_readback_mismatch_fails_closed(self):
+        class BadReadback(FakeI2C):
+            def writeto_then_readfrom(self, address, output, target):
+                super().writeto_then_readfrom(address, output, target)
+                if output[0] == 0x0C:
+                    target[0] ^= 1
+        with self.assertRaisesRegex(RuntimeError, "configuration readback mismatch"):
+            MCP23017InputBank(BadReadback())
 
     def test_busy_bus_keeps_safe_cached_high_state(self):
         i2c = FakeI2C()
