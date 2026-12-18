@@ -342,15 +342,26 @@ def render_ambient(supersample=8):
     bevel = m["bevel_px"]
     field = np.broadcast_to(recess, (hi, hi, 3)).copy()
     falloff = np.clip(1 - (radius - inner) / (outer_radius - inner), 0, 1)
-    glow = falloff ** (1 + m["falloff_percent"] / 100)
+    # The approved falloff is an intermediate radial stop, not an exponent.
+    stop = max(.01, min(.99, m["falloff_percent"] / 100))
+    glow = np.interp(falloff, (0, 1 - stop, 1), (0, .2, 1)).astype(np.float32)
+    glow = glow * glow * (3 - 2 * glow)
     field += (illumination - recess) * (glow * m["illumination_percent"] / 100)[..., None]
     edge = (radius >= outer_radius - bevel) & (radius <= outer_radius)
-    field[edge] = graphite + (highlight - graphite) * direction[edge, None]
+    depth = np.clip((outer_radius - radius[edge]) / bevel, 0, 1)
+    profile = np.sin(np.pi * depth) ** .7
+    field[edge] = recess + (graphite - recess) * profile[:, None]
+    field[edge] += (highlight - graphite) * (profile * direction[edge])[:, None]
     lip = (radius >= inner) & (radius < inner + bevel)
     field[lip] = outer + (recess - outer) * ((radius[lip] - inner) / bevel)[:, None]
     native = np.asarray(Image.fromarray(np.uint8(field), "RGB").resize(
         (SIZE, SIZE), Image.Resampling.LANCZOS), dtype=np.int32)
     colors = np.array([rgb(v) for v in palette], dtype=np.int32)
+    # Small deterministic ordered dither reduces visible palette contouring.
+    bayer = np.array([[0, 8, 2, 10], [12, 4, 14, 6],
+                      [3, 11, 1, 9], [15, 7, 13, 5]], dtype=np.float32)
+    noise = np.tile(bayer, (SIZE // 4, SIZE // 4)) - 7.5
+    native = np.clip(native + noise[..., None] * .6, 0, 255).astype(np.int32)
     chosen = np.ones((SIZE, SIZE), dtype=np.uint8)
     best = np.full((SIZE, SIZE), 3 * 256 ** 2, dtype=np.int32)
     for index in range(1, 16):
