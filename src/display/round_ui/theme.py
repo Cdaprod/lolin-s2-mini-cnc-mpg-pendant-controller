@@ -19,6 +19,16 @@ AMBIENT_MATERIAL = {
 }
 
 THEMES = {
+    "ambient": {
+        "background": AMBIENT_MATERIAL["outer"],
+        "panel": AMBIENT_MATERIAL["recess"],
+        "text": 0xF4F7F8, "muted": 0xA0ADB7,
+        "accent": AMBIENT_MATERIAL["accent"], "success": 0x21E69A,
+        "warning": 0xF2C230, "danger": 0xFF4057,
+        "highlight": AMBIENT_MATERIAL["illumination"],
+        "separator": AMBIENT_MATERIAL["graphite"],
+        "focus_border": AMBIENT_MATERIAL["accent"],
+    },
     "industrial": {
         "background": 0x030708, "panel": 0x101719, "text": 0xF4F7F8,
         "muted": 0x738084, "accent": 0x00D9EC, "success": 0x21E69A,
@@ -62,8 +72,10 @@ PAGE_BEZEL_PALETTES = {
 }
 
 
-def for_page(page):
+def for_page(page, preferred_theme=None):
     """Resolve a physical top-level page to its visual palette."""
+    if str(preferred_theme or "").lower() == "ambient":
+        return THEMES["ambient"]
     return select(PAGE_THEMES.get(str(page or "HOME").upper(), "industrial"))
 
 
