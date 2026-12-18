@@ -20,6 +20,8 @@ jobs:
   generate:
     if: github.ref == 'refs/heads/feat/ambient-instrument-ui' && github.actor == github.repository_owner
     runs-on: ubuntu-latest
+    outputs:
+      generated_sha: ${{ steps.publish.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -42,10 +44,25 @@ jobs:
           python -m unittest discover -s tests -p test_hud_bezels.py
           python -m unittest discover -s tests -p test_round_ui.py
       - name: Commit selected generated files
+        id: publish
         run: |
           git add -- assets/round_hud/runtime/ assets/round_hud/development/ assets/round_hud/manifest.json src/display/round_ui/bezel_palette.py
-          if git diff --cached --quiet; then exit 0; fi
+          if git diff --cached --quiet; then
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'build(ui): generate verified ambient graphite runtime assets'
           git push origin HEAD:refs/heads/feat/ambient-instrument-ui
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  visuals:
+    needs: generate
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    uses: ./.github/workflows/round-ui-visuals.yml
+    with:
+      generated_sha: ${{ needs.generate.outputs.generated_sha }}
