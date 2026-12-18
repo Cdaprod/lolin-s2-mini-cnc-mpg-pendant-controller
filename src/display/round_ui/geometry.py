@@ -112,3 +112,24 @@ def coordinate_strokes(text, width=192, height=52):
     return tuple((x + (6*i+a)*scale, y+b*scale,
                   x + (6*i+c)*scale, y+d*scale)
                  for i,ch in enumerate(text) for a,b,c,d in _NUMERIC[ch])
+
+
+def preview_project(x, y, z=0):
+    """Isometric demonstration viewport, local to a 176 x 112 bitmap."""
+    return (round(88 + (x-y)*0.866), round(66 + (x+y)*0.5-z))
+
+
+def preview_segments():
+    """Fixed demonstration grid and outline; never a loaded job."""
+    lines = []
+    for n in range(-40, 41, 20):
+        lines.append((*preview_project(n,-40), *preview_project(n,40), 1))
+        lines.append((*preview_project(-40,n), *preview_project(40,n), 1))
+    corners = ((-25,-25),(25,-25),(25,25),(-25,25),(-25,-25))
+    for a,b in zip(corners,corners[1:]):
+        lines.append((*preview_project(*a), *preview_project(*b), 2))
+    return tuple(lines)
+
+
+def preview_marker(position):
+    return preview_project(max(-40, min(40, float(position))), 0, 12)

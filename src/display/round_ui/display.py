@@ -3,7 +3,7 @@
 import math
 
 from . import bezel_palette, theme
-from .geometry import RoundLayout, coordinate_strokes
+from .geometry import RoundLayout, coordinate_strokes, preview_segments, preview_marker
 from .rotor import (BEZEL_ARC_TILE_SIZE, BEZEL_SEGMENT_COUNT,
                     BEZEL_SEGMENT_OFFSET_RAD, BEZEL_TRACK_RADIUS)
 from .effects import (TOUCH_BITMAP_CENTER, TOUCH_BITMAP_SIZE,
@@ -574,6 +574,11 @@ def displayio_scene(display, colors=None, bezel_name=None):
         radial_control = RadialValueControl(radial_bitmap, radial_group,
                                            radial_label, radial_value, radial_detail)
 
+    preview = None
+    if bezel_name == "ambient_graphite" and bezel_bitmap is not None:
+        preview = _PreviewViewport(displayio, terminalio, colors)
+        root.append(preview.group)
+
     # Keep contact feedback visible over ordinary UI text/highlights. The
     # critical modal is appended afterward and always remains highest priority.
     root.remove(halo_node)
@@ -622,6 +627,7 @@ def displayio_scene(display, colors=None, bezel_name=None):
         "encoder_far_trail": encoder_far_trail,
         "encoder_palettes": palettes["encoder"],
         "radial_control": radial_control,
+        "preview": preview,
         "nav_group": nav_group,
         "nav_dots": nav_dots,
         "home_group": home, "state_label": state_label,
@@ -664,3 +670,56 @@ def from_config(config, shared_spi=None):
         bezel_direction_change_max_s=config.get(
             "bezel_direction_change_max_s", 40.0),
         bezel_frame_rate=config.get("bezel_frame_rate", 24))
+
+
+
+class _PreviewViewport:
+    """Static grid and independently retained simulation marker."""
+    def __init__(self, displayio, terminalio, colors):
+        self.group = displayio.Group()
+        self.group.hidden = True
+        bitmap = displayio.Bitmap(176, 112, 3)
+        palette = displayio.Palette(3)
+        palette.make_transparent(0)
+        palette[1] = colors["separator"]
+        palette[2] = colors["accent"]
+        for x,y,x1,y1,color in preview_segments():
+            dx, dy = abs(x1-x), -abs(y1-y)
+            sx, sy = (1 if x<x1 else -1), (1 if y<y1 else -1)
+            err = dx+dy
+            while True:
+                bitmap[x,y] = color
+                if x == x1 and y == y1:
+                    break
+                e = 2*err
+                if e >= dy:
+                    err += dy
+                    x += sx
+                if e <= dx:
+                    err += dx
+                    y += sy
+        self.group.append(displayio.TileGrid(bitmap, pixel_shader=palette, x=32,y=62))
+        marker = displayio.Bitmap(5,5,2)
+        marker.fill(1)
+        mp = displayio.Palette(2)
+        mp.make_transparent(0)
+        mp[1] = colors["text"]
+        self.marker = displayio.TileGrid(marker, pixel_shader=mp)
+        self.group.append(self.marker)
+        title = _line(displayio, terminalio, 140, 12, 50, 43, colors["text"], True)
+        title.set_text("SAFE SIMULATION")
+        self.group.append(title.node)
+        self.detail = _line(displayio, terminalio, 140, 12, 50, 181, colors["muted"], True)
+        self.group.append(self.detail.node)
+
+    def update(self, position):
+        x,y = preview_marker(position)
+        changed = self.group.hidden or self.marker.x != x+30 or self.marker.y != y+60
+        self.group.hidden = False
+        self.marker.x, self.marker.y = x+30,y+60
+        return self.detail.set_text("DEMO X {:+.3f}".format(position)) or changed
+
+    def hide(self):
+        changed = not self.group.hidden
+        self.group.hidden = True
+        return changed

@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from PIL import Image, ImageDraw, ImageFont
 from src.display.round_ui import bezel_palette, theme
-from src.display.round_ui.geometry import RoundLayout, coordinate_strokes
+from src.display.round_ui.geometry import RoundLayout, coordinate_strokes, preview_segments, preview_marker
 from src.display.round_ui.effects import (TOUCH_BITMAP_CENTER,
                                           TOUCH_BITMAP_SIZE,
                                           TOUCH_HOLD_PROGRESS,
@@ -181,6 +181,13 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
                     continue
                 d.text((x + w // 2, y + h // 2), label, anchor="mm",
                        font=face, fill=rgb(c[color]))
+        elif name == "PREVIEW" and skin == "ambient":
+            d.text((120,49), "SAFE SIMULATION", anchor="mm", font=font, fill=rgb(c["text"]))
+            for a,b,e,f,color in preview_segments():
+                d.line((a+32,b+62,e+32,f+62), fill=rgb(c["separator" if color == 1 else "accent"]))
+            x,y = preview_marker(0)
+            d.rectangle((x+30,y+60,x+34,y+64), fill=rgb(c["text"]))
+            d.text((120,187), "DEMO X +0.000", anchor="mm", font=font, fill=rgb(c["muted"]))
         elif name == "HOME":
             d.text((120, 43), "READY", anchor="mm", font=large, fill=rgb(c["success"]))
             d.text((120, 72), "X", anchor="mm", font=large, fill=rgb(c["accent"]))

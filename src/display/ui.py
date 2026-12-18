@@ -918,6 +918,7 @@ class UIManager:
             model["details"] = details
         elif self.current_screen == "PREVIEW":
             model["details"] = details
+            model["preview_simulated_x"] = self.state.preview_position["X"]
         if self.current_screen == "TEXT_ENTRY" and self.text_entry:
             model["text"] = self.text_entry.display_value()
             model["character"] = self.text_entry.selected_character

@@ -1178,3 +1178,13 @@ class AmbientContinuousArcTests(unittest.TestCase):
         self.assertTrue(all(max(abs(a[0]-b[0]), abs(a[1]-b[1])) <= 1
                             for a,b in zip(points, points[1:])))
         self.assertEqual(sum(p[2] for p in points), 271)
+
+
+class AmbientPreviewGeometryTests(unittest.TestCase):
+    def test_projection_stays_in_viewport(self):
+        from src.display.round_ui.geometry import preview_segments, preview_marker
+        for a,b,c,d,_ in preview_segments():
+            self.assertTrue(0 <= a < 176 and 0 <= c < 176)
+            self.assertTrue(0 <= b < 112 and 0 <= d < 112)
+        self.assertEqual(preview_marker(1000), preview_marker(40))
+        self.assertNotEqual(preview_marker(-20), preview_marker(20))

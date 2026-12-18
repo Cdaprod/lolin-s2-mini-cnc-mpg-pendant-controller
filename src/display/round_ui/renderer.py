@@ -158,6 +158,7 @@ class RoundRenderer:
         self.home_group = scene.get("home_group")
         self.menu_group = scene.get("menu_group")
         self.radial_control = scene.get("radial_control")
+        self.preview = scene.get("preview")
         self.encoder_marker = scene.get("encoder_marker")
         self.encoder_trail = scene.get("encoder_trail")
         self.encoder_far_trail = scene.get("encoder_far_trail")
@@ -1160,6 +1161,16 @@ class RoundRenderer:
                     self.menu_group.hidden = True
             else:
                 changed = self.radial_control.hide() or changed
+        if self.preview is not None:
+            position = model.get("preview_simulated_x")
+            if (position is not None and not overlay and not is_home
+                    and model.get("active_page") == "PREVIEW"
+                    and self._page_transition is None):
+                changed = self.preview.update(position) or changed
+                if self.menu_group is not None:
+                    self.menu_group.hidden = True
+            else:
+                changed = self.preview.hide() or changed
         changed = self.overlay.update(None if safety_banner else overlay) or changed
         changed = (theme_changed or self._halo_dirty or self._nav_dirty
                    or self._hud_dirty or self._highlight_dirty
