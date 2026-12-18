@@ -54,3 +54,16 @@ class EmbeddedCoordinateTests(unittest.TestCase):
         line.set_text("+24.800")
         self.assertEqual(line.status, "font unavailable")
         self.assertEqual(len(line.bitmap.pixels), 48)
+
+
+    def test_host_runtime_pixel_parity(self):
+        from src.display.round_ui.coordinate_font import (
+            STRIKES, load_strike, fit_coordinate, coordinate_pixels)
+        root = Path(__file__).resolve().parents[1] / "fonts"
+        strikes = {size: load_strike(root / ("DejaVuSans-ExtraLight-%d.bdf" % size))
+                   for size in STRIKES}
+        line = _CoordinateLine(FakeDisplayIO, 24, 84, 192, 52, 0xffffff, str(root))
+        for value in ("+124.520", "-0.001", "+123456.789", "---", "+"+"9"*100):
+            line.set_text(value)
+            result = fit_coordinate(value, strikes, 192, 52) if len(value) <= 32 else None
+            self.assertEqual(line.bitmap.pixels, set(coordinate_pixels(result, 192, 52)))

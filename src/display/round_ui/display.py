@@ -9,7 +9,7 @@ from .rotor import (BEZEL_ARC_TILE_SIZE, BEZEL_SEGMENT_COUNT,
 from .effects import (TOUCH_BITMAP_CENTER, TOUCH_BITMAP_SIZE,
                       TOUCH_PALETTE_SIZE, touch_zone)
 from .renderer import RoundRenderer
-from .coordinate_font import STRIKES, load_strike, fit_coordinate, glyph_pixels
+from .coordinate_font import STRIKES, load_strike, fit_coordinate, coordinate_pixels
 
 _BACKLIGHT_OUTPUT = None
 _BITMAP_FONT_CACHE = {}
@@ -129,17 +129,8 @@ class _CoordinateLine:
         result = self._fit(text) if len(text) <= 32 else None
         self.status = "ok" if result else (
             "overflow" if any(self.strikes.values()) else "font unavailable")
-        if result:
-            for placement in result[1]:
-                for x, y in glyph_pixels(placement):
-                    self.bitmap[x, y] = 1
-        else:
-            # Explicit nonnumeric unavailable marker; never show a clipped
-            # or stale coordinate, even when every font asset is absent.
-            for offset in (-12, 0, 12):
-                for x in range(self.width//2+offset-4, self.width//2+offset+4):
-                    for y in range(self.height//2-1, self.height//2+1):
-                        self.bitmap[x, y] = 1
+        for x, y in coordinate_pixels(result, self.width, self.height):
+            self.bitmap[x, y] = 1
         return True
 
 

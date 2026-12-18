@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from PIL import Image, ImageDraw, ImageFont
 from src.display.round_ui import bezel_palette, theme
-from src.display.round_ui.geometry import RoundLayout, coordinate_strokes, preview_segments, preview_marker
+from src.display.round_ui.geometry import RoundLayout, preview_segments, preview_marker
 from src.display.round_ui.effects import (TOUCH_BITMAP_CENTER,
                                           TOUCH_BITMAP_SIZE,
                                           TOUCH_HOLD_PROGRESS,
@@ -22,6 +22,8 @@ from src.display.round_ui.rotor import (
     BEZEL_ARC_TILE_SIZE, BEZEL_SEGMENT_COUNT,
     BEZEL_SEGMENT_OFFSET_RAD, BEZEL_TRACK_RADIUS,
     bezel_segment_levels)
+from src.display.round_ui.coordinate_font import (
+    STRIKES, load_strike, fit_coordinate, coordinate_pixels)
 from src.display.ui import build_screens
 from src.display.navigation import menu_window_start
 
@@ -76,6 +78,15 @@ screens = build_screens()
 names = ["HOME", "MAIN_MENU", "MACHINE", "JOBS", "JOB_BROWSER",
          "ACTIVE_JOB", "EXPLORER", "CONFIGURATION", "CONTROLLER",
          "NETWORK", "SETTINGS", "SYSTEM", "SYSTEM_INFO", "PREVIEW"]
+numeric_strikes = {}
+for size in STRIKES:
+    try:
+        numeric_strikes[size] = load_strike(
+            Path(__file__).resolve().parents[1] / "fonts" /
+            ("DejaVuSans-ExtraLight-%d.bdf" % size))
+    except (OSError, ValueError, MemoryError):
+        numeric_strikes[size] = None
+
 runtime_fonts = Path(__file__).resolve().parents[1] / "fonts-source"
 regular_candidates = (
     runtime_fonts / "DejaVuSans.ttf",
@@ -176,12 +187,9 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
                 face = ImageFont.truetype(str(bold_source if scale > 1 else regular_source), size)
                 label, color = labels[key]
                 if key == "dro":
-                    light_source = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-ExtraLight.ttf")
-                    source = light_source if light_source.is_file() else regular_source
-                    face = ImageFont.truetype(str(source), 44)
-                    while face.getlength(label) > w-4:
-                        face = ImageFont.truetype(str(source), face.size-1)
-                    d.text((x+w//2,y+h//2), label, anchor="mm", font=face, fill=rgb(c[color]))
+                    result = fit_coordinate(label, numeric_strikes, w, h) if len(label) <= 32 else None
+                    for px, py in coordinate_pixels(result, w, h):
+                        d.point((x+px, y+py), fill=rgb(c[color]))
                     continue
                 d.text((x + w // 2, y + h // 2), label, anchor="mm",
                        font=face, fill=rgb(c[color]))

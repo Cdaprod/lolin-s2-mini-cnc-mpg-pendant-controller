@@ -75,3 +75,17 @@ def glyph_pixels(placement):
         for col in range(width):
             if rows[row] & (1 << (bits-1-col)):
                 yield x+col, y+row
+
+
+def coordinate_pixels(result, width, height):
+    """Shared foreground mask, including explicit unavailable marker."""
+    if result is not None:
+        for placement in result[1]:
+            for point in glyph_pixels(placement):
+                yield point
+    else:
+        for offset in (-12, 0, 12):
+            for x in range(width//2+offset-4, width//2+offset+4):
+                for y in range(height//2-1, height//2+1):
+                    if 0 <= x < width and 0 <= y < height:
+                        yield x, y
