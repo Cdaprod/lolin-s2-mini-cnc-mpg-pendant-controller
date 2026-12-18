@@ -301,12 +301,7 @@ class RoundRenderer:
         if colors is None:
             return False
         if active and self._ambient_material:
-            # Ambient indices encode material luminance, not legacy HUD bands.
-            # Preserve a visibly red outer bevel (indices 7–10).
-            colors = (0, 0x180407, 0x280609, 0x38080C, 0x500A10,
-                      0x700D16, 0x90121C, 0xB01825, 0xD02030,
-                      0xF03040, 0xFF4057, 0x38080C, 0x500A10,
-                      0x700D16, 0x90121C, 0xB01825)
+            colors = theme.AMBIENT_ALARM_PALETTE
         changed = self._apply_bezel_palette(colors)
         self._bezel_alarm_active = active
         return changed
@@ -978,16 +973,7 @@ class RoundRenderer:
             base = bezel_palette.PALETTES["ambient_graphite"]
             draft = model.get("radial_value")
             intensity = draft["value"] if draft and not model.get("overlay") else model.get("ambient_illumination", 20)
-            # At 20 percent preserve the approved generated palette exactly.
-            # Above 20 interpolate toward the accent; below it toward recess.
-            target = theme.AMBIENT_MATERIAL["accent" if intensity > 20 else "recess"]
-            fraction = (intensity - 20) / 80 if intensity > 20 else (20 - intensity) / 20
-            adjusted = list(base)
-            for index in range(11, 16):
-                color = base[index]
-                adjusted[index] = sum(int(((color >> shift) & 255) * (1 - fraction)
-                                          + ((target >> shift) & 255) * fraction) << shift
-                                      for shift in (16, 8, 0))
+            adjusted = theme.ambient_palette_at(base, intensity)
             theme_changed = self._apply_bezel_palette(adjusted) or theme_changed
         nav_changed = self._navigation(model)
         if model.get("overlay") and self._nav_visible:

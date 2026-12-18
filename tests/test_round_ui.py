@@ -1188,3 +1188,23 @@ class AmbientPreviewGeometryTests(unittest.TestCase):
             self.assertTrue(0 <= b < 112 and 0 <= d < 112)
         self.assertEqual(preview_marker(1000), preview_marker(40))
         self.assertNotEqual(preview_marker(-20), preview_marker(20))
+
+
+class AmbientPaletteAllocationTests(unittest.TestCase):
+    def test_illumination_preserves_bevel_and_transparency(self):
+        from src.display.round_ui import theme, bezel_palette
+        base = bezel_palette.PALETTES["ambient_graphite"]
+        self.assertEqual(theme.ambient_palette_at(base, 20), tuple(base))
+        for intensity in (0, 50, 100):
+            adjusted = theme.ambient_palette_at(base, intensity)
+            self.assertEqual(adjusted[10:15], tuple(base[10:15]))
+            self.assertEqual(adjusted[0], 0)
+            self.assertNotEqual(adjusted[15], base[15])
+
+    def test_alarm_keeps_face_dark_and_bevel_red(self):
+        from src.display.round_ui import theme
+        colors = theme.AMBIENT_ALARM_PALETTE
+        self.assertEqual(len(colors), 16)
+        self.assertEqual(colors[0], 0)
+        self.assertLess(max(colors[i] >> 16 for i in range(1, 10)),
+                        min(colors[i] >> 16 for i in range(10, 15)))
