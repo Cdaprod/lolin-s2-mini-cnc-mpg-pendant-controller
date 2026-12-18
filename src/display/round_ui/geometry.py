@@ -25,6 +25,21 @@ class RoundLayout:
     }
 
     @classmethod
+    def radial_value_points(cls, value, minimum=0, maximum=100, segments=48):
+        """Shared arc samples (x, y, active), clockwise from lower left."""
+        if maximum <= minimum or segments < 2:
+            raise ValueError("invalid radial value range")
+        fraction = max(0.0, min(1.0, (value - minimum) / (maximum - minimum)))
+        points = []
+        for index in range(segments):
+            t = index / (segments - 1)
+            angle = math.radians(135 + 270 * t)
+            points.append((int(round(120 + 76 * math.cos(angle))),
+                           int(round(120 + 76 * math.sin(angle))),
+                           fraction > 0 and t <= fraction))
+        return tuple(points)
+
+    @classmethod
     def ambient_home_rows(cls):
         """Shared centered text boxes: x, y, width, height, font role."""
         return {
