@@ -377,8 +377,10 @@ class CurrentPendantInputTests(unittest.TestCase):
         i2c = FakeI2C()
         adapter = from_config(self.config(), i2c)
         self.assertIs(adapter.resources[0].i2c, i2c)
-        self.assertEqual(i2c.writes[0], (0x20, b"\x00\xff\xff"))
-        self.assertEqual(i2c.writes[1], (0x20, b"\x0c\xff\x47"))
+        self.assertEqual(i2c.writes[:5], [
+            (0x20, b"\x05\x00"), (0x20, b"\x0a\x00"),
+            (0x20, b"\x00\xff\xff"), (0x20, b"\x02\x00\x00"),
+            (0x20, b"\x0c\xff\x47")])
         # Active-low GPA0 X, GPB0 x100, GPB1 remote stop. The shared
         # SELECT/hold-to-run switch is released: GPB2 and GPB6 are both high.
         i2c.gpio = (0xFE, 0xFC)

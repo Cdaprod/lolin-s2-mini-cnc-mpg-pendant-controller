@@ -50,6 +50,17 @@ class ReconciliationTests(unittest.TestCase):
         return deploy.reconcile(root / "template.toml", root / "local.toml",
                                 root / "device.toml", apply, secrets)
 
+    def test_optional_web_workflow_credentials_require_opt_in(self):
+        root = self.fixture()
+        (root / "local.toml").write_text(
+            'CIRCUITPY_WEB_API_PASSWORD="test-only"\nCIRCUITPY_WEB_API_PORT=80\n')
+        values, _, _ = self.reconcile(root)
+        self.assertNotIn("CIRCUITPY_WEB_API_PASSWORD", values)
+        self.assertNotIn("CIRCUITPY_WEB_API_PORT", values)
+        values, _, _ = self.reconcile(root, True, True)
+        self.assertEqual(values["CIRCUITPY_WEB_API_PASSWORD"], '"test-only"')
+        self.assertEqual(values["CIRCUITPY_WEB_API_PORT"], "80")
+
     def test_blank_device_receives_complete_schema(self):
         root = self.fixture()
         values, order, actions = self.reconcile(root)
