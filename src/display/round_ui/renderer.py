@@ -150,6 +150,7 @@ class RoundRenderer:
         self._bezel_palette = self.palettes.get("bezel")
         self._bezel_base_palette = bezel_palette.PALETTES.get(
             scene.get("bezel_name") or bezel_palette.DEFAULT_BEZEL)
+        self._ambient_material = scene.get("bezel_name") == "ambient_graphite"
         self._bezel_alarm_active = False
         self._halo_palette = self.palettes.get("halo")
         self.themed_text = scene.get("themed_text", ())
@@ -228,8 +229,9 @@ class RoundRenderer:
 
     def _apply_page_theme(self, active_page):
         """Recolor retained DisplayIO objects without rebuilding the screen."""
-        name = theme.PAGE_THEMES.get(str(active_page or "HOME").upper(),
-                                     "industrial")
+        name = ("ambient" if self._ambient_material else
+                theme.PAGE_THEMES.get(str(active_page or "HOME").upper(),
+                                      "industrial"))
         if name == self.active_theme:
             return False
         colors = theme.select(name)
@@ -237,7 +239,8 @@ class RoundRenderer:
         # Keep the configured bezel geometry, but tint its retained palette
         # to the current page. This keeps navigation identity coherent without
         # rebuilding bitmaps or touching the selected artwork.
-        bezel_variant = theme.PAGE_BEZEL_PALETTES.get(name)
+        bezel_variant = ("ambient_graphite" if self._ambient_material else
+                         theme.PAGE_BEZEL_PALETTES.get(name))
         if bezel_variant is not None:
             self._bezel_base_palette = bezel_palette.PALETTES.get(
                 bezel_variant, self._bezel_base_palette)
@@ -293,6 +296,13 @@ class RoundRenderer:
                   self._bezel_base_palette)
         if colors is None:
             return False
+        if active and self._ambient_material:
+            # Ambient indices encode material luminance, not legacy HUD bands.
+            # Preserve a visibly red outer bevel (indices 7–10).
+            colors = (0, 0x180407, 0x280609, 0x38080C, 0x500A10,
+                      0x700D16, 0x90121C, 0xB01825, 0xD02030,
+                      0xF03040, 0xFF4057, 0x38080C, 0x500A10,
+                      0x700D16, 0x90121C, 0xB01825)
         changed = self._apply_bezel_palette(colors)
         self._bezel_alarm_active = active
         return changed
