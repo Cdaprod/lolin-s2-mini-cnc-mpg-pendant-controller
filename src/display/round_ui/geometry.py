@@ -8,6 +8,8 @@ class RoundLayout:
 
     SIZE = 240
     CENTER = (120, 120)
+    AMBIENT_INNER_RADIUS = 87
+    AMBIENT_OUTER_RADIUS = 119
     OUTER_RING_RADIUS = 111
     SAFE_RADIUS = 104
     MODAL = (25, 73, 190, 94)
