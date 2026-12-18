@@ -3,7 +3,7 @@
 import math
 
 from . import bezel_palette, theme
-from .geometry import RoundLayout
+from .geometry import RoundLayout, coordinate_strokes
 from .rotor import (BEZEL_ARC_TILE_SIZE, BEZEL_SEGMENT_COUNT,
                     BEZEL_SEGMENT_OFFSET_RAD, BEZEL_TRACK_RADIUS)
 from .effects import (TOUCH_BITMAP_CENTER, TOUCH_BITMAP_SIZE,
@@ -82,6 +82,46 @@ def build_gc9a01(config, shared_spi=None):
         output.switch_to_output(value=True)
         _BACKLIGHT_OUTPUT = output
     return display
+
+
+class _CoordinateLine:
+    """Retained thin-stroke numeric bitmap, without additional font assets."""
+    def __init__(self, displayio, x, y, w, h, color):
+        self.width, self.height = w, h
+        self.bitmap = displayio.Bitmap(w, h, 2)
+        self.palette = displayio.Palette(2)
+        self.palette.make_transparent(0)
+        self.palette[1] = color
+        self.node = displayio.TileGrid(self.bitmap, pixel_shader=self.palette, x=x, y=y)
+        self.text = None
+
+    def set_color(self, color):
+        if self.palette[1] == color:
+            return False
+        self.palette[1] = color
+        return True
+
+    def set_text(self, text):
+        if text == self.text:
+            return False
+        self.text = text
+        self.bitmap.fill(0)
+        for x,y,x1,y1 in coordinate_strokes(text, self.width, self.height):
+            dx, dy = abs(x1-x), -abs(y1-y)
+            sx, sy = (1 if x<x1 else -1), (1 if y<y1 else -1)
+            err = dx+dy
+            while True:
+                self.bitmap[x,y] = 1
+                if x == x1 and y == y1:
+                    break
+                e = 2*err
+                if e >= dy:
+                    err += dy
+                    x += sx
+                if e <= dx:
+                    err += dx
+                    y += sy
+        return True
 
 
 def _line(displayio, terminalio, width, height, x, y, color=theme.TEXT,
@@ -424,7 +464,8 @@ def displayio_scene(display, colors=None, bezel_name=None):
             return _line(displayio, terminalio, w, h, x, y, color, True, scale)
         state_label = ambient_line("state", colors["success"])
         axis = ambient_line("axis", colors["accent"])
-        value = ambient_line("dro", colors["text"])
+        x, y, w, h, _ = RoundLayout.ambient_home_rows()["dro"]
+        value = _CoordinateLine(displayio, x, y, w, h, colors["text"])
         context = ambient_line("context", colors["muted"])
         increment = ambient_line("increment", colors["warning"])
         motion = ambient_line("motion", colors["accent"])

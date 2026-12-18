@@ -171,7 +171,8 @@ class RoundRenderer:
         self.state_label = TextComponent(scene["state_label"])
         self.axis_feedback = SelectorFeedback(scene["axis_feedback"], "AXIS")
         self.step_feedback = SelectorFeedback(scene["step_feedback"], "STEP")
-        self.axis = AxisReadout(scene["axis"], scene["value"], scene["context"])
+        self.axis = AxisReadout(scene["axis"], scene["value"], scene["context"],
+                                ambient=self._ambient_material)
         self.increment = IncrementBadge(scene["increment"])
         self.motion = MotionPrompt(scene["motion"])
         self.connectivity = ConnectivityGlyphs(scene["connectivity"])

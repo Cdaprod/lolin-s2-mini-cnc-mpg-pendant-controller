@@ -1157,3 +1157,15 @@ class RoundRendererTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AmbientCoordinateGeometryTests(unittest.TestCase):
+    def test_signed_coordinates_fit_without_dropping_digits(self):
+        from src.display.round_ui.geometry import coordinate_strokes
+        for value in ("+24.800", "-124.520", "+123456.789", "---"):
+            strokes = coordinate_strokes(value)
+            self.assertTrue(strokes)
+            self.assertTrue(all(0 <= x < 192 and 0 <= y < 52
+                                for a,b,c,d in strokes for x,y in ((a,b),(c,d))))
+        self.assertNotEqual(coordinate_strokes("+24.800"), coordinate_strokes("-24.800"))
+        self.assertNotEqual(coordinate_strokes("+24.800"), coordinate_strokes("+24.801"))

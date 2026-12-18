@@ -47,13 +47,14 @@ class InstrumentRing:
 
 
 class AxisReadout:
-    def __init__(self, axis_line, value_line, context_line):
+    def __init__(self, axis_line, value_line, context_line, ambient=False):
+        self.ambient = ambient
         self.axis = TextComponent(axis_line)
         self.value = TextComponent(value_line)
         self.context = TextComponent(context_line)
 
     def update(self, axis, value, coordinate_mode, units):
-        changed = self.axis.set(axis or "OFF")
+        changed = self.axis.set(("AXIS " + axis) if self.ambient and axis else (axis or "OFF"))
         shown = "---" if value is None else "{:+.3f}".format(value)
         changed = self.value.set(shown) or changed
         return self.context.set("{}  {}".format(

@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from PIL import Image, ImageDraw, ImageFont
 from src.display.round_ui import bezel_palette, theme
-from src.display.round_ui.geometry import RoundLayout
+from src.display.round_ui.geometry import RoundLayout, coordinate_strokes
 from src.display.round_ui.effects import (TOUCH_BITMAP_CENTER,
                                           TOUCH_BITMAP_SIZE,
                                           TOUCH_HOLD_PROGRESS,
@@ -168,13 +168,17 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
                     (0xFFFFFF if i == page else 0x667176))
             d.ellipse((x-3, y-3, x+3, y+3), fill=rgb(fill))
         if name == "HOME" and skin == "ambient":
-            labels = {"state": ("READY", "success"), "axis": ("X", "accent"),
+            labels = {"state": ("READY", "success"), "axis": ("AXIS X", "accent"),
                       "dro": ("+124.520", "text"), "context": ("WPOS  mm", "muted"),
                       "increment": ("X10", "warning"), "motion": ("HOLD TO JOG", "accent")}
             for key, (x, y, w, h, role) in RoundLayout.ambient_home_rows().items():
                 size, scale, _ = RoundLayout.AMBIENT_TYPE[role]
                 face = ImageFont.truetype(str(bold_source if scale > 1 else regular_source), size)
                 label, color = labels[key]
+                if key == "dro":
+                    for a,b,e,f in coordinate_strokes(label, w, h):
+                        d.line((x+a,y+b,x+e,y+f), fill=rgb(c[color]), width=1)
+                    continue
                 d.text((x + w // 2, y + h // 2), label, anchor="mm",
                        font=face, fill=rgb(c[color]))
         elif name == "HOME":
