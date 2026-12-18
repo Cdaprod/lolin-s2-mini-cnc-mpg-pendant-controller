@@ -292,7 +292,9 @@ def displayio_scene(display, colors=None, bezel_name=None):
     # around the ring; the arcs themselves never spin or change orientation.
     rotor_segments = []
     rotor_palette_bank = []
-    rotor_sheet, rotor_frame_count = _load_rotor_sprite_sheet(displayio)
+    rotor_sheet, rotor_frame_count = (
+        (None, 0) if bezel_name == "ambient_graphite" and bezel_bitmap is not None
+        else _load_rotor_sprite_sheet(displayio))
     if rotor_sheet is not None:
         rotor_count = BEZEL_SEGMENT_COUNT
         # Palette entries for each intensity are built once. Animation swaps a
@@ -560,10 +562,13 @@ def from_config(config, shared_spi=None):
         display = build_gc9a01(config, shared_spi=shared_spi)
     else:
         raise ValueError("round renderer requires a supported display driver")
-    colors = theme.select(config.get("ui_theme", "industrial"))
+    selected_theme = str(config.get("ui_theme", "industrial")).lower()
+    colors = theme.select(selected_theme)
+    selected_bezel = ("ambient_graphite" if selected_theme == "ambient" else
+                      config.get("ui_bezel", bezel_palette.DEFAULT_BEZEL))
     return RoundRenderer(
         display, lambda d: displayio_scene(
-            d, colors, config.get("ui_bezel", bezel_palette.DEFAULT_BEZEL)),
+            d, colors, selected_bezel),
         animations=config.get("ui_animations", True),
         bezel_rotation_enabled=config.get("bezel_rotation_enabled", True),
         bezel_ambient_period_s=config.get("bezel_ambient_period_s", 46.0),
