@@ -1,0 +1,317 @@
+{
+  "rendered_sha": "daa13b383613fb118230127bbbd53b03a20af9a7",
+  "pr_head_sha": "a94629277361184d6d0e001c168d447ef8a37e44",
+  "run_id": "50201480110",
+  "run_attempt": "1",
+  "renderer": "tools/render_round_ui.py (host approximation)",
+  "files": [
+    {
+      "name": "alarm-critical.png",
+      "sha256": "295f9512d942e827d2538163ec07794db88c43bd218631f48f615d479dbdb256"
+    },
+    {
+      "name": "amber-active_job.png",
+      "sha256": "2f001c1df70a986e48c457b5599e3be71d9cf74b2d3a7c7a3c9b0bc6422c427d"
+    },
+    {
+      "name": "amber-configuration.png",
+      "sha256": "50894f1bf555cacd928b6bb39af186800749b7d0ead72d9b66807c6e392fac44"
+    },
+    {
+      "name": "amber-contact-sheet.png",
+      "sha256": "9fd0486c9680aafd424363933be681f8af3b1c14f50c56588ba2c594b4a4fc33"
+    },
+    {
+      "name": "amber-controller.png",
+      "sha256": "c02b9c1859658dc3ca7584400a99914d29cb0398bd1103dd3ad9d14d043bbe0b"
+    },
+    {
+      "name": "amber-explorer.png",
+      "sha256": "7b6f1515e3455cdd226a5d490a805d6ce8a8803e039b35d93d0887bde7914c90"
+    },
+    {
+      "name": "amber-home.png",
+      "sha256": "37e805195541811dffccec7953b55d6f736259cb426f83cd0ba547f588da3181"
+    },
+    {
+      "name": "amber-job_browser.png",
+      "sha256": "39069bd5119b54ca9d2597c4e017b6ad0f7549fe3c321096830c228f13b513a9"
+    },
+    {
+      "name": "amber-jobs.png",
+      "sha256": "8277e790d5579a52965455cdcc3157bb025853adb90f5cb3716cd9a5fcca29b7"
+    },
+    {
+      "name": "amber-machine.png",
+      "sha256": "b1772005a8a4b33810399aeb12aba536f874af6bcc94436f0d719f22201f990a"
+    },
+    {
+      "name": "amber-main_menu.png",
+      "sha256": "1b096845cff6f81dbcb7a5090ced50a734df4bd8c4faa8cac17be130d713ed29"
+    },
+    {
+      "name": "amber-network.png",
+      "sha256": "7ec2f0e179b3b965a2a30433d25132ef103fde212aefbece87155a24bdc726ba"
+    },
+    {
+      "name": "amber-preview.png",
+      "sha256": "6541a0df25407afec40e6073da14bd2a62f6c0a5a6ee8a806718c1cdc0164661"
+    },
+    {
+      "name": "amber-settings.png",
+      "sha256": "fb2c093ab2f0c642c187039c4fc6d9642cefb9e1e5bd2f7f9cbed00b6eb490f4"
+    },
+    {
+      "name": "amber-system.png",
+      "sha256": "076b5722177a2dd7e837938aa8624de9b519bc78434e2e27259fae7b81c4182d"
+    },
+    {
+      "name": "amber-system_info.png",
+      "sha256": "23de474e25bcd6246a86c74d77184c530d5c06e56ab083101f052ab6cb716903"
+    },
+    {
+      "name": "axis-selection.png",
+      "sha256": "b4d0c3a4edf217e11c60eb169833f388bfb2dedec3ee69d4a1c0d356eb51c22f"
+    },
+    {
+      "name": "bezel-angle-000.png",
+      "sha256": "7dc4215f91ec0f3e67a949e765adc1d336773d453f111ca5a58d45b91d9656c8"
+    },
+    {
+      "name": "bezel-angle-090.png",
+      "sha256": "3fe6602853a185b3301c2d8a0c2e20432cf29f61d8d3b90db99461184241bd6a"
+    },
+    {
+      "name": "bezel-angle-180.png",
+      "sha256": "6db201876c6587a6ee7fd6cacf933377a0d24095450157d7c967dcb323e98570"
+    },
+    {
+      "name": "bezel-angle-270.png",
+      "sha256": "3c6040c902775305343a0613e71f4fb05459e6c15bec6e6c97ab32b21f7a5273"
+    },
+    {
+      "name": "encoder-motion.png",
+      "sha256": "a84de1c6a8e36bb57546bb744458cdfe688e1982daaf49757a2e0d6242bb290c"
+    },
+    {
+      "name": "explorer-empty-available.png",
+      "sha256": "3ad1400174a96b9b21d23a723b7b90a1edb0810661fb63f5b5e221bfcabab6a0"
+    },
+    {
+      "name": "explorer-empty-disabled.png",
+      "sha256": "23d0ac4746f6ec7a6cd4bc7238f8f5967085dce7ac52fe4b0085a8fd3430033b"
+    },
+    {
+      "name": "home-connected.png",
+      "sha256": "ec4586dffd804cc048fda970e2e033d836470a2285b8f92d003fc86dfd551641"
+    },
+    {
+      "name": "home-disconnected.png",
+      "sha256": "89eaf69d3c1aabaf28d0cd9fd3094c2aebfcb23ef566b028113d76f8bd9066cd"
+    },
+    {
+      "name": "ice-active_job.png",
+      "sha256": "07335df069e6c7a4e3e4e2d5122742cbbca1ca00e5b231e6a08d73e8b2d532fb"
+    },
+    {
+      "name": "ice-configuration.png",
+      "sha256": "4afad3645053b57f6923d1e9616372d4cc20240de80cd60a0042f72e0e3969fc"
+    },
+    {
+      "name": "ice-contact-sheet.png",
+      "sha256": "33481cc7ddcd752fb509fe47091f10100a4d15ed6f62bb36b58e2ef35b78c306"
+    },
+    {
+      "name": "ice-controller.png",
+      "sha256": "19accf3e4541f048ffb9705dc10c1e1d7d8f9185222c4463ee867ca5ad74a5ec"
+    },
+    {
+      "name": "ice-explorer.png",
+      "sha256": "2226e8c2d2911be6be0a7d355007e7c458f263b569eab3421ffcadb451429876"
+    },
+    {
+      "name": "ice-home.png",
+      "sha256": "79df4a2a414bf4fa5440f1b5bcb6c1e082e3e8c6288ac525d962bfeba2b99233"
+    },
+    {
+      "name": "ice-job_browser.png",
+      "sha256": "acbfbbe73cf8ee0459525dc852a70cca439e16c1726b07fcc296faf74013b56e"
+    },
+    {
+      "name": "ice-jobs.png",
+      "sha256": "d521d76f70d24e696db2adeecf882a689800afb12214826e940877d3473c3fa0"
+    },
+    {
+      "name": "ice-machine.png",
+      "sha256": "aec5b1f655bc6512e46029c7bcba3a220e49195714e6daf0f70213e604c60e86"
+    },
+    {
+      "name": "ice-main_menu.png",
+      "sha256": "f253def60d5d75f7d8b4247856b322027c04cc4ba830bc96e3e83206eda6d1fa"
+    },
+    {
+      "name": "ice-network.png",
+      "sha256": "922cfd7e163cec7372ab572218cef2ddb48979f83ae8c9c41503dc12656356f3"
+    },
+    {
+      "name": "ice-preview.png",
+      "sha256": "aa71e5f37ee01e9c30de6c7b4051e243282bad5b20ffc1fa17ccceadc1ac2da0"
+    },
+    {
+      "name": "ice-settings.png",
+      "sha256": "f39a8bfeb7591cfaf87ffc542122f6b7b79a10560d04153facf3d73dfbbf54d2"
+    },
+    {
+      "name": "ice-system.png",
+      "sha256": "1797cf717d5e92e696b2068492bbe32adcec5448ece0410045a83dda8501a304"
+    },
+    {
+      "name": "ice-system_info.png",
+      "sha256": "c358545100e227bf84afb9c372bb3ede07337fe5ab9432863a1c2cc45db0c141"
+    },
+    {
+      "name": "industrial-active_job.png",
+      "sha256": "71d9cb46a904add6db3a7b9c1acf2d1edcd1cc1eedd0e73c887c83c824b7be6d"
+    },
+    {
+      "name": "industrial-configuration.png",
+      "sha256": "ad1cdfc6152d81cd8a488ea08d49921664c7e6619ad158f3e56019d7efbe1584"
+    },
+    {
+      "name": "industrial-contact-sheet.png",
+      "sha256": "6f0c37e59d454b3690366b7382033ed46a0763bd3b9f6c1e69ae5916e3497dac"
+    },
+    {
+      "name": "industrial-controller.png",
+      "sha256": "02eae9a5f4814c1b90a6ca98f57dd53517875dcf2c595f8a64e8747796e97761"
+    },
+    {
+      "name": "industrial-explorer.png",
+      "sha256": "a30abdc4cf2c2a3518293fb4f8d75147e15553b1e9247469071d3cf6aa6b520e"
+    },
+    {
+      "name": "industrial-home.png",
+      "sha256": "5f52984b651827885c2b963517177be9ae15bfe34d046140810b9ec7251eba9b"
+    },
+    {
+      "name": "industrial-job_browser.png",
+      "sha256": "6e440ab37bbbf5ebf72f089a9b7518f30fdceb1b6ca8d2c63b5e3bc5e9258789"
+    },
+    {
+      "name": "industrial-jobs.png",
+      "sha256": "d72a30600734ecf30031fa3e4932f5f76d4d385180874268426cc01a50424e03"
+    },
+    {
+      "name": "industrial-machine.png",
+      "sha256": "a9e521ab400135aee527765dbd96a9f1b0c8dd03746c463d16cc8a1d516618a0"
+    },
+    {
+      "name": "industrial-main_menu.png",
+      "sha256": "b8ca65e3c7ce7b157cba73319d5f9a4f1ad6e624bddc3e1e860a31090e838238"
+    },
+    {
+      "name": "industrial-network.png",
+      "sha256": "3b72f0ed79dc6a58824ab1dd2ed59338f68f064e15a51130dc78c49b66d0f4c2"
+    },
+    {
+      "name": "industrial-preview.png",
+      "sha256": "86296403208e77472b6ca9567c33c7742bcd55fab7bb5696f0ed79951c8e38af"
+    },
+    {
+      "name": "industrial-settings.png",
+      "sha256": "92a77f7f83c2168c84c256f844337b7aad06b01676b506233fcbbbf03c97aece"
+    },
+    {
+      "name": "industrial-system.png",
+      "sha256": "f96f4652b0382e6c0d3ec5c12386bb9cbff59a86926b664a37634aa07ea05037"
+    },
+    {
+      "name": "industrial-system_info.png",
+      "sha256": "54524355727ea9ccf12f8afa3535ca5e8c69d126e386b4cc758c2d748df16751"
+    },
+    {
+      "name": "physical-pages-themed.png",
+      "sha256": "3fa55623d077dc0ef8b7bd81c8bdbfb427078c59d8a1839b8ade61753f74d7df"
+    },
+    {
+      "name": "spectrum-active_job.png",
+      "sha256": "3bba711d0de1132ebd785d600e893c73ef99d8076a0f24a1a281f0d57f95afd6"
+    },
+    {
+      "name": "spectrum-configuration.png",
+      "sha256": "76cb0a104adc08cfe1d35300247ec85aa25778ac7e365497986725b4bcf36055"
+    },
+    {
+      "name": "spectrum-contact-sheet.png",
+      "sha256": "2aa7ddc6723aeea5f3861e4f4c2791d3e4a92d4a8f4846e111e1b20ff559ebcc"
+    },
+    {
+      "name": "spectrum-controller.png",
+      "sha256": "1d308f3060c4a83138939dba76034cbe551fb0c4f39a622de6f322c24c8f9032"
+    },
+    {
+      "name": "spectrum-explorer.png",
+      "sha256": "53221fa962ae48944426a1f23159b2cd20182729df6392155865eb246f5f5d5d"
+    },
+    {
+      "name": "spectrum-home.png",
+      "sha256": "d32f79cc5e3e03eed9da9afb4bfcf3702837d20d89600ddce146ae19eee1efc0"
+    },
+    {
+      "name": "spectrum-job_browser.png",
+      "sha256": "ca5467aef1bcc581e0b6b7645803d97be253d799496ae0db42fc9de639c0863b"
+    },
+    {
+      "name": "spectrum-jobs.png",
+      "sha256": "ae59d651fbd8bb1eb6004c70b28dfd075d810282a1f7bef8f722e73c23b22930"
+    },
+    {
+      "name": "spectrum-machine.png",
+      "sha256": "eef18132062c4b18b5120311825b3d32168500fae5096f0be37efd49e01ce16e"
+    },
+    {
+      "name": "spectrum-main_menu.png",
+      "sha256": "514c6d64af698cfd0fae64e1a904a0c3e417b701da4583aded04e809ce4c4aa0"
+    },
+    {
+      "name": "spectrum-network.png",
+      "sha256": "3ae7999fdb9c54921fd1274d0de583207ae0b1540cfb3cd7415d04a0b8eacc94"
+    },
+    {
+      "name": "spectrum-preview.png",
+      "sha256": "298dc061a786951a1be8c9729cc898bf6785247a52539690420f4a172896fb58"
+    },
+    {
+      "name": "spectrum-settings.png",
+      "sha256": "dc7618e00f5a1b4a3a1da746516d58921ab7c74cfbe549f27264346820a0eddc"
+    },
+    {
+      "name": "spectrum-system.png",
+      "sha256": "c72979d46b6c52a8e5ae8a3b350ba4670a28a9ad4686d30775270f1697eaadee"
+    },
+    {
+      "name": "spectrum-system_info.png",
+      "sha256": "c887449c0ed62a7965ba6274a86ab3d08d1da1ef3a40bf4ce6a86608642735b9"
+    },
+    {
+      "name": "touch-contact-sequence.gif",
+      "sha256": "31578aa1c57b2ff9a7c7c2f8dacc6b560bef4cc0e1c9910a2cca2147fdb170ba"
+    },
+    {
+      "name": "touch-contact.png",
+      "sha256": "8dfdb2b3c4d6e9911ec37b1316f33255cc64785f0dcb971d5953e3093475cdd2"
+    },
+    {
+      "name": "touch-held-follow.gif",
+      "sha256": "bed8db1ed249bf1ef55207b181f00a3624061040f751fb5b5d0248f3b7e67b4a"
+    },
+    {
+      "name": "touch-hold.png",
+      "sha256": "b763303140eba94bc154857652075474f00d323a0e043e8ac407fe6a4c53eabf"
+    },
+    {
+      "name": "touch-wave.png",
+      "sha256": "cae8460d76a739b19d9d95a10877da15230c702fd7c71d814f601735f0a1c36a"
+    }
+  ]
+}
