@@ -202,15 +202,24 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
                     items = ["No items available"]
             focus = min(2, len(items)-1)
             start = menu_window_start(focus, len(items), 6)
-            for row, item in enumerate(items[start:start+6]):
+            ambient_explorer = skin == "ambient" and name in ("EXPLORER", "JOBS", "JOB_BROWSER")
+            if ambient_explorer:
+                start = focus - 2
+                visible = [items[i] if 0 <= i < len(items) else "" for i in range(start, start + 5)]
+            else:
+                visible = items[start:start+6]
+            for row, item in enumerate(visible):
                 label = item.label if hasattr(item, "label") else item
                 enabled = getattr(item, "enabled", True)
                 y = 62 + row * 22
-                if row == focus - start:
+                if ambient_explorer and row == 2:
+                    d.rectangle((30, 58 + row * 22, 209, 75 + row * 22),
+                                fill=rgb(c["panel"]), outline=rgb(c["focus_border"]))
+                elif row == focus - start:
                     d.rounded_rectangle((30, y-4, 210, y+17), radius=5,
                                         fill=rgb(c["panel"]), outline=rgb(c.get("focus_border", c["muted"])), width=1)
                     d.rounded_rectangle((30, y-4, 34, y+17), radius=2, fill=rgb(c["accent"]))
-                elif row:
+                elif row and not ambient_explorer:
                     d.line((37, y-7, 203, y-7), fill=rgb(c.get("separator", c["muted"])), width=1)
                 available = 156
                 label = str(label)
@@ -218,8 +227,12 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
                     label = label[:-2]
                     if not label.endswith("…"):
                         label += "…"
-                d.text((43, y), label, font=font,
-                       fill=rgb(c["text"] if enabled else c["muted"]))
+                if ambient_explorer:
+                    d.text((108, 67 + row * 22), label, anchor="mm", font=font,
+                           fill=rgb(c["text"] if enabled and row == 2 else c["muted"]))
+                else:
+                    d.text((43, y), label, font=font,
+                           fill=rgb(c["text"] if enabled else c["muted"]))
             d.text((120, 211), "BACK  ·  HOME", anchor="mm", font=small, fill=rgb(c["muted"]))
         im.save(OUT / f"{skin}-{name.lower()}.png")
 
