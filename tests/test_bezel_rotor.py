@@ -132,3 +132,12 @@ class BezelRotorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AmbientArcTests(unittest.TestCase):
+    def test_feather_and_wrap(self):
+        from src.display.round_ui.rotor import ambient_arc_strength
+        self.assertEqual(ambient_arc_strength(0, 0), 1.0)
+        self.assertEqual(ambient_arc_strength(0, 90), 0.0)
+        self.assertAlmostEqual(ambient_arc_strength(0, 1), ambient_arc_strength(0, 179))
+        self.assertGreater(ambient_arc_strength(0, 1), ambient_arc_strength(0, 5))

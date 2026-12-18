@@ -428,6 +428,24 @@ def displayio_scene(display, colors=None, bezel_name=None):
     palettes["encoder"] = (encoder_palette, encoder_trail_palette,
                             encoder_far_palette)
 
+    ambient_arc = None
+    ambient_arc_palette = None
+    if bezel_name == "ambient_graphite" and bezel_bitmap is not None:
+        arc_bitmap = displayio.Bitmap(240, 240, 181)
+        ambient_arc_palette = displayio.Palette(181)
+        ambient_arc_palette.make_transparent(0)
+        for ay in range(240):
+            for ax in range(240):
+                dx, dy = ax - 120, ay - 120
+                if 110 * 110 <= dx * dx + dy * dy <= 114 * 114:
+                    index = int((math.atan2(dy, dx) % (2 * math.pi)) * 180 / (2 * math.pi))
+                    arc_bitmap[ax, ay] = index + 1
+        for index in range(1, 181):
+            ambient_arc_palette.make_transparent(index)
+        ambient_arc = displayio.TileGrid(arc_bitmap, pixel_shader=ambient_arc_palette)
+        ambient_arc.hidden = True
+        root.append(ambient_arc)
+
     # Build the retained touch pulse once; its layer is moved above ordinary
     # labels below so the contact response remains visible on a direct tap.
     # CircuitPython expects the number of distinct pixel values here (not a
@@ -634,6 +652,7 @@ def displayio_scene(display, colors=None, bezel_name=None):
         "rotor_palette_bank": tuple(rotor_palette_bank),
         "rotor_tile_count": rotor_frame_count,
         "rotor_color": colors["accent"],
+        "ambient_arc": ambient_arc, "ambient_arc_palette": ambient_arc_palette,
         "encoder_marker": encoder_marker, "encoder_trail": encoder_trail,
         "encoder_far_trail": encoder_far_trail,
         "encoder_palettes": palettes["encoder"],

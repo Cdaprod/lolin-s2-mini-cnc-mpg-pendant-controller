@@ -184,3 +184,9 @@ def _bounded(value, minimum, maximum, fallback):
     except (TypeError, ValueError):
         return fallback
     return max(minimum, min(maximum, value))
+
+
+def ambient_arc_strength(angle, sample, count=180):
+    """Feathered 50-degree arc, with circular wrap and no step multiplier."""
+    distance = abs((sample * 360.0 / count - math.degrees(angle) + 180) % 360 - 180)
+    return max(0.0, 1.0 - distance / 25.0) ** 2

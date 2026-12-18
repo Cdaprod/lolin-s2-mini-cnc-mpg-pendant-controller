@@ -163,6 +163,10 @@ class RoundRenderer:
         self.encoder_trail = scene.get("encoder_trail")
         self.encoder_far_trail = scene.get("encoder_far_trail")
         self.encoder_palettes = scene.get("encoder_palettes", ())
+        self.ambient_arc = scene.get("ambient_arc")
+        self.ambient_arc_palette = scene.get("ambient_arc_palette")
+        self._ambient_arc_rotor = BezelRotor(encoder_gain=0.04, max_speed_rad_s=1.2, inertia_s=0.25)
+        self._ambient_arc_last = None
         self._encoder_angle = -90.0
         self._encoder_seen_timestamp = None
         self._encoder_started = 0.0
@@ -482,7 +486,34 @@ class RoundRenderer:
                     self._page_transition = None
                     self._page_transition_dirty = True
                     changed = True
-        if self.animations and self.ui is not None:
+        if self.animations and self.ui is not None and self._ambient_material:
+            from .rotor import ambient_arc_strength
+            state = self.ui.state
+            timestamp = getattr(state, "mpg_activity_timestamp", None)
+            delta = getattr(state, "mpg_activity", 0)
+            if timestamp is not None and timestamp != self._encoder_seen_timestamp:
+                self._encoder_seen_timestamp = timestamp
+                if delta:
+                    self._ambient_arc_last = now
+            angle, _ = self._ambient_arc_rotor.update(now, timestamp, delta)
+            if self.ambient_arc is not None and self._ambient_arc_rotor.frame_due(now):
+                elapsed = now - self._ambient_arc_last if self._ambient_arc_last is not None else 2.0
+                visible = elapsed < 0.65 and not self._bezel_alarm_active and not self.home_group.hidden
+                if visible:
+                    fade = min(1.0, (0.65 - elapsed) / 0.35)
+                    accent = theme.select("ambient")["accent"]
+                    for index in range(180):
+                        strength = int(100 * fade * ambient_arc_strength(angle, index))
+                        if strength:
+                            self.ambient_arc_palette[index + 1] = theme.shade_color(accent, strength)
+                            self.ambient_arc_palette.make_opaque(index + 1)
+                        else:
+                            self.ambient_arc_palette.make_transparent(index + 1)
+                if visible or not self.ambient_arc.hidden:
+                    self.ambient_arc.hidden = not visible
+                    self._encoder_dirty = True
+                    changed = True
+        elif self.animations and self.ui is not None:
             state = self.ui.state
             timestamp = getattr(state, "mpg_activity_timestamp", None)
             if timestamp is not None and timestamp != self._encoder_seen_timestamp:

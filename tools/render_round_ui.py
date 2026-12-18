@@ -532,3 +532,18 @@ for degrees in (0, 90, 180, 270):
     draw.text((120, 211), "BEZEL {:03d} DEG".format(degrees), anchor="mm",
               font=small, fill=rgb(colors["muted"]))
     image.save(OUT / "bezel-angle-{:03d}.png".format(degrees))
+
+# Explicit encoder-activity design fixture, separate from the idle Home image.
+from src.display.round_ui.rotor import ambient_arc_strength
+import math
+with Image.open(OUT / "ambient-home.png") as source:
+    activity = source.convert("RGB")
+for ay in range(240):
+    for ax in range(240):
+        dx, dy = ax - 120, ay - 120
+        if 110 * 110 <= dx * dx + dy * dy <= 114 * 114:
+            index = int((math.atan2(dy, dx) % (2 * math.pi)) * 180 / (2 * math.pi))
+            strength = ambient_arc_strength(0, index)
+            if strength:
+                activity.putpixel((ax, ay), rgb(theme.shade_color(theme.select("ambient")["accent"], int(100 * strength))))
+activity.save(OUT / "ambient-home-encoder.png")
