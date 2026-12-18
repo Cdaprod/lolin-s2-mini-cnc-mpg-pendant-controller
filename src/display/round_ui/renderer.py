@@ -157,6 +157,7 @@ class RoundRenderer:
         self.active_theme = None
         self.home_group = scene.get("home_group")
         self.menu_group = scene.get("menu_group")
+        self.radial_control = scene.get("radial_control")
         self.encoder_marker = scene.get("encoder_marker")
         self.encoder_trail = scene.get("encoder_trail")
         self.encoder_far_trail = scene.get("encoder_far_trail")
@@ -1126,6 +1127,22 @@ class RoundRenderer:
                 footer = ("MOTION INHIBITED" if state.estop_observed or
                           overlay[0] == "ALARM" else "HOLD TO RECOVER")
             changed = self.menu_footer.set(footer) or changed
+        # Only an explicit configuration value model may expose the radial
+        # editor. Never substitute a demonstration value for real settings.
+        radial = model.get("radial_value")
+        if self.radial_control is not None:
+            if (radial is not None and not overlay and not is_home
+                    and model.get("active_page") == "CONFIGURATION"
+                    and self._page_transition is None):
+                changed = self.radial_control.update(
+                    radial["label"], radial["value"],
+                    radial.get("minimum", 0), radial.get("maximum", 100),
+                    radial.get("unit", "%"), radial.get("detail", "")
+                ) or changed
+                if self.menu_group is not None:
+                    self.menu_group.hidden = True
+            else:
+                changed = self.radial_control.hide() or changed
         changed = self.overlay.update(None if safety_banner else overlay) or changed
         changed = (theme_changed or self._halo_dirty or self._nav_dirty
                    or self._hud_dirty or self._highlight_dirty
