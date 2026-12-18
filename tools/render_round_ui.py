@@ -176,9 +176,11 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
                 face = ImageFont.truetype(str(bold_source if scale > 1 else regular_source), size)
                 label, color = labels[key]
                 if key == "dro":
-                    face = ImageFont.truetype(str(regular_source), 44)
+                    light_source = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-ExtraLight.ttf")
+                    source = light_source if light_source.is_file() else regular_source
+                    face = ImageFont.truetype(str(source), 44)
                     while face.getlength(label) > w-4:
-                        face = ImageFont.truetype(str(regular_source), face.size-1)
+                        face = ImageFont.truetype(str(source), face.size-1)
                     d.text((x+w//2,y+h//2), label, anchor="mm", font=face, fill=rgb(c[color]))
                     continue
                 d.text((x + w // 2, y + h // 2), label, anchor="mm",
@@ -202,7 +204,8 @@ for skin in ("industrial", "ice", "amber", "spectrum", "ambient"):
             while title and d.textbbox((0, 0), title, font=title_font)[2] > 166:
                 title = title[:-1]
             d.text((120, 43), title, anchor="mm", font=title_font, fill=rgb(c["text"]))
-            d.line((44, 55, 196, 55), fill=rgb(c.get("separator", c["muted"])), width=1)
+            if skin != "ambient":
+                d.line((44, 55, 196, 55), fill=rgb(c.get("separator", c["muted"])), width=1)
             items = screen.items
             if not items:
                 if screen.dynamic == "jobs":
@@ -302,9 +305,15 @@ ambient_sheet = Image.new("RGB", (1120, 310), "#15191D")
 ambient_draw = ImageDraw.Draw(ambient_sheet)
 for i, (screen, _) in enumerate(assigned):
     x = 20 + i * 280
-    ambient_sheet.paste(Image.open(OUT / f"ambient-{screen.lower()}.png"), (x, 12))
+    with Image.open(OUT / f"ambient-{screen.lower()}.png") as page_image:
+        ambient_sheet.paste(page_image, (x, 12))
     ambient_draw.text((x, 260), f"{screen} · AMBIENT", font=heading, fill="#E5E7EB")
 ambient_sheet.save(OUT / "physical-pages-themed.png")
+# Guard against a stale or independently recomposed physical-page contact sheet.
+for i, (screen, _) in enumerate(assigned):
+    x = 20 + i * 280
+    with Image.open(OUT / f"ambient-{screen.lower()}.png") as page_image:
+        assert ambient_sheet.crop((x,12,x+240,252)).tobytes() == page_image.convert("RGB").tobytes(), screen
 
 # Explicit design fixture: settings are currently read-only on the pendant.
 radial = Image.open(ASSET_ROOT / "development" / "ambient_graphite.png").convert("RGBA")
