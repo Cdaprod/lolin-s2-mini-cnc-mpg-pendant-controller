@@ -3,6 +3,7 @@
 import math
 
 from . import bezel_palette, theme
+from .geometry import RoundLayout
 from .rotor import (BEZEL_ARC_TILE_SIZE, BEZEL_SEGMENT_COUNT,
                     BEZEL_SEGMENT_OFFSET_RAD, BEZEL_TRACK_RADIUS)
 from .effects import (TOUCH_BITMAP_CENTER, TOUCH_BITMAP_SIZE,
@@ -416,6 +417,20 @@ def displayio_scene(display, colors=None, bezel_name=None):
                    colors["accent"], True)
     connectivity = _line(displayio, terminalio, 106, 10, 67, 194,
                          colors["muted"], True)
+    if bezel_name == "ambient_graphite" and bezel_bitmap is not None:
+        def ambient_line(name, color):
+            x, y, w, h, role = RoundLayout.ambient_home_rows()[name]
+            _, scale, _ = RoundLayout.AMBIENT_TYPE[role]
+            return _line(displayio, terminalio, w, h, x, y, color, True, scale)
+        state_label = ambient_line("state", colors["success"])
+        axis = ambient_line("axis", colors["accent"])
+        value = ambient_line("dro", colors["text"])
+        context = ambient_line("context", colors["muted"])
+        increment = ambient_line("increment", colors["warning"])
+        motion = ambient_line("motion", colors["accent"])
+        # Keep transient selector feedback and connectivity outside primary rows.
+        axis_feedback.node.y = 38
+        step_feedback.node.y = 38
     for line in (state_label, axis_feedback, step_feedback, axis, value,
                  context, increment, motion, connectivity):
         home.append(line.node)
