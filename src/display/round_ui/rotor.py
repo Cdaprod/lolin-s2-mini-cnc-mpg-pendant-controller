@@ -190,3 +190,30 @@ def ambient_arc_strength(angle, sample, count=180):
     """Feathered 50-degree arc, with circular wrap and no step multiplier."""
     distance = abs((sample * 360.0 / count - math.degrees(angle) + 180) % 360 - 180)
     return max(0.0, 1.0 - distance / 25.0) ** 2
+
+
+class EncoderArcMotion:
+    """Presentation-only signed displacement with monotonic interpolation."""
+    def __init__(self, degrees_per_count=0.9):
+        self.gain = math.radians(degrees_per_count)
+        self.angle = 0.0
+        self.target = 0.0
+        self.timestamp = None
+        self.last_update = None
+        self.frame = None
+
+    def update(self, now, timestamp, delta):
+        dt = 0.0 if self.last_update is None else max(0.0, now - self.last_update)
+        self.last_update = now
+        if timestamp is not None and timestamp != self.timestamp:
+            self.timestamp = timestamp
+            self.target += int(delta) * self.gain
+        self.angle += (self.target - self.angle) * (1.0 - math.exp(-dt / 0.075))
+        return self.angle, 0.0
+
+    def frame_due(self, now):
+        frame = int(now * 24)
+        if frame == self.frame:
+            return False
+        self.frame = frame
+        return True
