@@ -1,0 +1,33 @@
+name: Generate ambient assets
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/ambient-instrument-ui]
+    paths:
+      - '.github/workflows/generate-ambient-assets.yml'
+permissions:
+  contents: write
+concurrency:
+  group: ambient-asset-generation
+  cancel-in-progress: false
+jobs:
+  generate:
+    if: github.ref == 'refs/heads/feat/ambient-instrument-ui' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-host-tools.txt
+      - run: python tools/generate_hud_bezels.py
+      - name: Verify generated assets
+        run: python -m unittest discover -s tests -p test_hud_bezels.py
+      - name: Commit selected generated files
+        run: |
+          git add -- assets/round_hud/runtime/ambient_graphite.4bpp assets/round_hud/development/ambient_graphite.png assets/round_hud/manifest.json src/display/round_ui/bezel_palette.py
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build(ui): generate verified ambient graphite runtime assets'
+          git push origin HEAD:refs/heads/feat/ambient-instrument-ui
